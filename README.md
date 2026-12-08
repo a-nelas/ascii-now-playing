@@ -6,12 +6,14 @@ including the album art.
 Live:
 - https://a-nelas.github.io/ascii-now-playing/ (`main`)
 - https://a-nelas.github.io/ascii-now-playing/classic/ (`classic`: border, header, clock, bottom buttons)
+- https://a-nelas.github.io/ascii-now-playing/sandbox/sizes.html (`sandbox`: previews the page at many
+  screen sizes and ratios side by side, plus your own custom sizes)
 
 ## How it works
 
 - Pure HTML/CSS/JS ES modules, no build step, hosted on GitHub Pages.
 - `.github/workflows/pages.yml` publishes both branches to one site: `main` at the root and
-  `classic` under `/classic/`. A push to either branch rebuilds both. (Pages source in the
+  `classic` under `/classic/` and `sandbox` under `/sandbox/`. A push to any of them rebuilds all. (Pages source in the
   repo settings must be **GitHub Actions**.)
 - Login uses Spotify's **Authorization Code + PKCE** flow in the browser, so there is
   no client secret and no backend. Tokens are kept in `localStorage`.
