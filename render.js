@@ -345,6 +345,7 @@ function screenSetup(scr, box) {
 }
 
 function screenWithRecord(scr, box, t, spinning, lines) {
+  if (box.r) return screenWithRecordRound(scr, box, t, spinning, lines);   // a circle, not a box
   const R = Math.max(0, Math.min(Math.floor((box.h - lines.length - 3) / 2), Math.floor(box.w / (metrics.lh / metrics.cw) / 2) - 1, 12));
   const recordH = R >= 3 ? R * 2 + 1 : 0;
   const total = recordH + (recordH ? 2 : 0) + lines.length;
@@ -364,12 +365,13 @@ function screenLogin(scr, box, t, error) {
   screenWithRecord(scr, box, t, true, lines);
 }
 
-function screenIdle(scr, box, t, pb) {
+function screenIdle(scr, box, t, pb, error) {
   const lines = [
     [[pb?.kind === 'ad' ? 'an ad is playing' : 'nothing playing', HI]],
     [['press play on spotify, this page checks every few seconds', DIM]],
   ];
   if (pb?.device?.name) lines.push([], [['device: ', DIM], [clip(pb.device.name, box.w - 8), null]]);
+  if (error) lines.push([], [[clip(error, box.w), ERR]]);
   screenWithRecord(scr, box, t, false, lines);
 }
 
@@ -387,21 +389,32 @@ export const progressNow = (pb) =>
 
 // "1:58    [ prev ]  [ pause ]  [ next ]    3:21": buttons centered between the times.
 // Disallowed buttons are dim and not clickable.
+function controlButtons(pb, canControl) {
+  if (!canControl) return [['[ enable controls ]', action('login')]];
+  const d = pb.disallows ?? {};
+  const toggleOff = pb.isPlaying ? d.pausing : d.resuming;
+  return [
+    ['[ prev ]', d.skipping_prev ? DIM : action('prev')],
+    ['  ', null],
+    [pb.isPlaying ? '[ pause ]' : '[ play ]', toggleOff ? DIM : action('toggle')],
+    ['  ', null],
+    ['[ next ]', d.skipping_next ? DIM : action('next')],
+  ];
+}
+
+// "[=====>-----]": the bar itself is the seek target (app.js maps the click position to a time)
+function progressBar(pb, w, progress, canControl) {
+  const ratio = pb.track.duration ? progress / pb.track.duration : 0;
+  const inner = Math.max(1, w - 2);
+  const filled = Math.min(inner - 1, Math.floor(ratio * inner));
+  const bar = '='.repeat(filled) + '>' + '-'.repeat(Math.max(0, inner - filled - 1));
+  return [['[', DIM], [bar, canControl && !pb.disallows?.seeking
+    ? action('seek', pb.isPlaying ? 'seek acc' : 'seek dim')
+    : (pb.isPlaying ? ACC : DIM)], [']', DIM]];
+}
+
 function timeLine(pb, w, cur, tot, canControl) {
-  let buttons;
-  if (!canControl) {
-    buttons = [['[ enable controls ]', action('login')]];
-  } else {
-    const d = pb.disallows ?? {};
-    const toggleOff = pb.isPlaying ? d.pausing : d.resuming;
-    buttons = [
-      ['[ prev ]', d.skipping_prev ? DIM : action('prev')],
-      ['  ', null],
-      [pb.isPlaying ? '[ pause ]' : '[ play ]', toggleOff ? DIM : action('toggle')],
-      ['  ', null],
-      ['[ next ]', d.skipping_next ? DIM : action('next')],
-    ];
-  }
+  const buttons = controlButtons(pb, canControl);
   const bw = segWidth(buttons);
   const left = Math.max(1, Math.floor((w - bw) / 2) - cur.length);
   const right = Math.max(1, w - cur.length - left - bw - tot.length);
@@ -415,10 +428,6 @@ const lyricLink = (ms, current) =>
 function trackLines(pb, w, t, lyricRows, canControl) {
   const { track } = pb;
   const progress = progressNow(pb);
-  const ratio = track.duration ? progress / track.duration : 0;
-  const inner = Math.max(1, w - 2);
-  const filled = Math.min(inner - 1, Math.floor(ratio * inner));
-  const bar = '='.repeat(filled) + '>' + '-'.repeat(Math.max(0, inner - filled - 1));
   const cur = fmtTime(progress), tot = fmtTime(track.duration);
   const titleStyle = track.url ? link(track.url) : HI;
 
@@ -436,10 +445,7 @@ function trackLines(pb, w, t, lyricRows, canControl) {
   if (meta) lines.push([['      ', null], [clip(meta, w - 6), DIM]]);
   lines.push(
     [],
-    // the bar itself is the seek target: app.js maps the click position to a time
-    [['[', DIM], [bar, canControl && !pb.disallows?.seeking
-      ? action('seek', pb.isPlaying ? 'seek acc' : 'seek dim')
-      : (pb.isPlaying ? ACC : DIM)], [']', DIM]],
+    progressBar(pb, w, progress, canControl),
     timeLine(pb, w, cur, tot, canControl),
   );
   const canSeek = canControl && !pb.disallows?.seeking;
@@ -483,10 +489,268 @@ function screenPlaying(scr, box, t, pb, color, canControl) {
   }
 }
 
+/* ---------- round screens (?round) ---------- */
+
+// The visible circle, in pixels (cells are taller than they are wide, so the maths is done in px).
+// top/bottom limit which rows content may use (classic reserves rows for its ring).
+function circle(W, H, inset = 0) {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const r = (Math.min(vw, vh) / 2) * 0.97 - inset;
+  // w: the widest row, for code that clips before knowing which row a line lands on
+  return { W, cx: vw / 2, cy: vh / 2, r, top: 0, bottom: H - 1, w: Math.min(W, Math.floor((2 * r) / metrics.cw)) };
+}
+
+// The cells of row y that lie wholly inside the circle: { x, w }.
+function span(C, y) {
+  if (y < C.top || y > C.bottom) return { x: 0, w: 0 };
+  const dy = Math.max(Math.abs(y * metrics.lh - C.cy), Math.abs((y + 1) * metrics.lh - C.cy));
+  if (dy >= C.r) return { x: 0, w: 0 };
+  const half = Math.sqrt(C.r * C.r - dy * dy);
+  const x = Math.max(0, Math.ceil((C.cx - half) / metrics.cw));
+  const end = Math.min(C.W, Math.floor((C.cx + half) / metrics.cw));
+  return { x, w: Math.max(0, end - x) };
+}
+
+// Cut a segment list down to w columns.
+function clipSegs(segments, w) {
+  const out = [];
+  let used = 0;
+  for (const [t, s] of segments) {
+    const tw = strWidth(t);
+    if (used + tw <= w) { out.push([t, s]); used += tw; continue; }
+    if (w - used > 0) out.push([clip(t, w - used), s]);
+    break;
+  }
+  return out;
+}
+
+function putCentered(scr, C, y, segments) {
+  const { x, w } = span(C, y);
+  if (w <= 0) return;
+  const segs = clipSegs(segments, w);
+  scr.segs(x + Math.floor((w - segWidth(segs)) / 2), y, segs);
+}
+
+// The row the circle's centre falls on, as a fraction.
+const centerRow = (C) => C.cy / metrics.lh - 0.5;
+
+// Now playing on a round screen: the art in the middle (the widest part of the circle),
+// status/title/artist above it, bar/buttons/lyrics below. Every row is centered and only as wide
+// as the circle is at that height. The art shrinks until everything fits.
+function screenPlayingRound(scr, C, t, pb, color, canControl, error) {
+  const { track } = pb;
+  const progress = progressNow(pb);
+  const aspect = (metrics.lh / metrics.cw) * imageAspect(track.art);
+  const canSeek = canControl && !pb.disallows?.seeking;
+  const status = pb.isPlaying
+    ? [['>> NOW PLAYING  ', ACC], [eqBar(8, t, true), ACC]]
+    : [['|| PAUSED  ', DIM], [eqBar(8, t, false), DIM]];
+  const buttons = controlButtons(pb, canControl);
+
+  // slots: what goes on each row, top to bottom; 'art' takes artRows rows
+  const slotsFor = (titleRows, artRows, lyricRows) => [
+    'status', 'gap', ...Array(titleRows).fill('title'), 'artist', 'gap',
+    ...(artRows ? ['art', 'gap'] : []),
+    'bar', 'time', 'gap', ...Array(lyricRows).fill('lyric'), ...(error ? ['error'] : []),
+  ];
+  const need = { status: segWidth(status), title: 12, artist: 10, bar: 12, time: segWidth(buttons), lyric: 16, error: 12, gap: 0 };
+
+  // returns the row of each slot, or null when something doesn't fit
+  function place(titleRows, artRows, lyricRows) {
+    const slots = slotsFor(titleRows, artRows, lyricRows);
+    const total = slots.length + (artRows ? artRows - 1 : 0);
+    const y0 = Math.round(centerRow(C) - (total - 1) / 2);
+    if (y0 < C.top || y0 + total - 1 > C.bottom) return null;
+    const rows = [];
+    let y = y0;
+    for (const s of slots) {
+      if (s === 'art') {
+        const cols = Math.round(artRows * aspect);
+        const ax = Math.round(C.cx / metrics.cw - cols / 2);
+        for (const yy of [y, y + artRows - 1]) {
+          const sp = span(C, yy);
+          if (ax < sp.x || ax + cols > sp.x + sp.w) return null;
+        }
+        rows.push({ s, y, x: ax, cols, rows: artRows });
+        y += artRows;
+        continue;
+      }
+      if (span(C, y).w < need[s]) return null;
+      rows.push({ s, y });
+      y++;
+    }
+    return rows;
+  }
+
+  // the title takes a second row only when it doesn't fit on one
+  const titleRowsAt = (rows) => {
+    const r = rows.find((p) => p.s === 'title');
+    return strWidth(clean(track.title)) > span(C, r.y).w ? 2 : 1;
+  };
+  // a title too long for one row gets two, even if that costs the art a row
+  const tryPlace = (artRows, lyricRows) => {
+    const one = place(1, artRows, lyricRows);
+    if (one && titleRowsAt(one) === 1) return { rows: one, artRows, lyricRows };
+    const two = place(2, artRows, lyricRows);
+    if (two) return { rows: two, artRows, lyricRows };
+    return one && artRows === 0 ? { rows: one, artRows, lyricRows } : null;   // last resort: clipped title
+  };
+  // biggest art first (art smaller than 6 rows isn't worth drawing); keep 3 lyric rows if possible
+  const artSizes = [];
+  for (let a = C.bottom - C.top; a >= 6; a--) artSizes.push(a);
+  artSizes.push(0);
+  let best = null;
+  for (const lyricRows of [3, 2, 1]) {
+    for (const a of artSizes) if ((best = tryPlace(a, lyricRows))) break;
+    if (best) break;
+  }
+  // a fourth lyric row when the same art still fits with it
+  if (best?.lyricRows === 3) best = tryPlace(best.artRows, 4) ?? best;
+  // tiny screen: no art, rows from the top, everything clipped
+  const layout = best?.rows ?? slotsFor(1, 0, 1).map((s, i) => ({ s, y: C.top + i }));
+
+  // draw
+  const titleStyle = track.url ? link(track.url) : HI;
+  const titleYs = layout.filter((p) => p.s === 'title').map((p) => p.y);
+  const titleW = Math.min(...titleYs.map((y) => span(C, y).w));
+  const titleLines = wrap(track.title, titleW, titleYs.length);
+  const lyricYs = layout.filter((p) => p.s === 'lyric').map((p) => p.y);
+  const lyricRowsOut = roundLyrics(getLyrics(track), progress, lyricYs.map((y) => span(C, y).w), canSeek);
+  let ti = 0, li = 0;
+  for (const p of layout) {
+    const { w } = span(C, p.y);
+    switch (p.s) {
+      case 'status': putCentered(scr, C, p.y, status); break;
+      case 'title': putCentered(scr, C, p.y, [[titleLines[ti++] ?? '', titleStyle]]); break;
+      case 'artist': putCentered(scr, C, p.y, linkedList(track.artists, track.artistUrls, w)); break;
+      case 'art': drawArt(scr, p.x, p.y, p.cols, p.rows, track.art, color, t); break;
+      case 'bar': putCentered(scr, C, p.y, progressBar(pb, Math.min(w - 2, 72), progress, canControl)); break;
+      case 'time': {
+        const cur = fmtTime(progress), tot = fmtTime(track.duration);
+        const tw = Math.min(w - 2, 72);
+        // too narrow for the times as well: buttons only
+        putCentered(scr, C, p.y, tw >= segWidth(buttons) + cur.length + tot.length + 4
+          ? timeLine(pb, tw, cur, tot, canControl) : buttons);
+        break;
+      }
+      case 'lyric': putCentered(scr, C, p.y, lyricRowsOut[li++] ?? []); break;
+      case 'error': putCentered(scr, C, p.y, [[clip(error, w), ERR]]); break;
+    }
+  }
+}
+
+// Lyrics for round screens: previous line (dim), the current line (wrapped, up to 2 rows), then
+// what comes next. widths[i] is how wide row i is. Returns one segment list per row.
+function roundLyrics(lyr, progress, widths, canSeek) {
+  const n = widths.length;
+  const rows = [];
+  if (lyr.status !== 'synced') {
+    const msg = { loading: 'loading lyrics...', instrumental: '~ instrumental ~', plain: 'no synced lyrics' }[lyr.status]
+      ?? 'no lyrics found';
+    return [[[msg, DIM]]];
+  }
+  const { lines } = lyr;
+  const i = currentIndex(lines, progress);
+  const textStyle = (k) => (canSeek ? lyricLink(lines[k].time, k === i) : k === i ? HI : DIM);
+  if (n >= 3 && i > 0) rows.push([[lines[i - 1].text, textStyle(i - 1)]]);
+  for (let k = Math.max(0, i); k < lines.length && rows.length < n; k++) {
+    const w = widths[rows.length];
+    const parts = k === i ? wrap(lines[k].text, w, Math.min(2, n - rows.length)) : [clip(lines[k].text, w)];
+    for (const text of parts) if (rows.length < n) rows.push([[text, textStyle(k)]]);
+  }
+  return rows;
+}
+
+// Record + centered lines (login, idle, error, loading) on a round screen. Plain single-text
+// lines wrap to their row; the record shrinks until everything fits inside the circle.
+function screenWithRecordRound(scr, C, t, spinning, lines) {
+  const plain = (l) => l.length === 1 && !l[0][1]?.open?.startsWith('<a');
+  for (let R = 12; R >= 0; R--) {
+    const recordH = R >= 3 ? R * 2 + 1 : 0;
+    if (R && !recordH) continue;
+    // lay the lines out top-down, wrapping as we go; retry if the wrap count changes the centering
+    let extra = 0;
+    for (let pass = 0; pass < 3; pass++) {
+      const total = recordH + (recordH ? 2 : 0) + lines.length + extra;
+      const y0 = Math.max(C.top, Math.round(centerRow(C) - (total - 1) / 2));
+      const out = [];
+      let y = y0 + recordH + (recordH ? 2 : 0);
+      let ok = y0 + total - 1 <= C.bottom;
+      for (const l of lines) {
+        const { w } = span(C, y);
+        if (plain(l) && strWidth(clean(l[0][0])) > w && w >= 8) {
+          for (const text of wrap(l[0][0], w, 2)) out.push([y++, [[text, l[0][1]]]]);
+        } else {
+          if (segWidth(l) > w) ok = false;
+          out.push([y++, l]);
+        }
+      }
+      const got = out.length - lines.length;
+      if (got !== extra) { extra = got; continue; }
+      if (recordH) {
+        const cyPx = (y0 + R + 0.5) * metrics.lh;
+        if (Math.abs(cyPx - C.cy) + R * metrics.lh > C.r) ok = false;
+      }
+      if (ok || R === 0) {
+        if (recordH) drawRecord(scr, Math.floor(C.cx / metrics.cw), y0 + R, R, t, spinning);
+        for (const [yy, l] of out) putCentered(scr, C, yy, l);
+        return;
+      }
+      break;
+    }
+  }
+}
+
+// Classic on a round screen: a dotted ring on the circle's edge, the clock and header at the top
+// inside it, footer buttons at the bottom. Returns the circle the content goes in.
+function ringFrame(scr, W, H, footerLeft, footerRight) {
+  const outer = circle(W, H);
+  const spans = Array.from({ length: H }, (_, y) => span(outer, y));
+  const rows = spans.map((s, y) => (s.w > 0 ? y : -1)).filter((y) => y >= 0);
+  const top = rows[0], bottom = rows[rows.length - 1];
+  const mid = centerRow(outer);
+  for (const y of rows) {
+    const s = spans[y];
+    const n = spans[y < mid ? y - 1 : y + 1] ?? { x: 0, w: 0 };   // the neighbour nearer the edge
+    if (n.w <= 0) { for (let x = s.x; x < s.x + s.w; x++) scr.put(x, y, '.', DIM); continue; }
+    // the edge cells, plus a run joining them to the neighbour's edge so the ring has no gaps
+    for (let x = s.x; x < Math.max(s.x + 1, n.x); x++) scr.put(x, y, '.', DIM);
+    for (let x = Math.min(s.x + s.w - 1, n.x + n.w); x < s.x + s.w; x++) scr.put(x, y, '.', DIM);
+  }
+
+  const inner = circle(W, H, metrics.cw * 2);
+  const fits = (y, w) => span(inner, y).w >= w;
+  const now = new Date();
+  const clock = [['[ ', DIM], [`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, HI], [' ]', DIM]];
+  const header = [['ascii://', DIM], ['now-playing', ACC]];
+  let y = top + 1;
+  while (y < mid && !fits(y, segWidth(clock))) y++;
+  putCentered(scr, inner, y, clock);
+  y++;
+  while (y < mid && !fits(y, segWidth(header))) y++;
+  putCentered(scr, inner, y, header);
+  const contentTop = y + 2;
+
+  // footer: "[ a ] [ b ]" on the lowest row it fits; if none does, logout alone
+  const item = ([label, st]) => [['[ ', DIM], [label, st], [' ]', DIM]];
+  const join = (items) => items.flatMap((it, i) => [...(i ? [[' ', null]] : []), ...item(it)]);
+  let footY = bottom - 1, foot = null;
+  for (const items of [[...footerLeft, ...footerRight], footerRight]) {
+    const segs = join(items);
+    for (let fy = bottom - 1; fy >= bottom - 3 && !foot; fy--) {
+      if (segWidth(segs) <= span(inner, fy).w) { foot = segs; footY = fy; }
+    }
+    if (foot) break;
+  }
+  if (foot?.length) putCentered(scr, inner, footY, foot);
+  inner.top = contentTop;
+  inner.bottom = (foot?.length ? footY : bottom) - 2;
+  return inner;
+}
+
 /* ---------- entry ---------- */
 
-// Round screens (?round): everything goes in the largest square that fits inside the circle,
-// measured in pixels because character cells are taller than they are wide.
+// Round screens: the setup list goes in the largest square that fits inside the circle.
 function roundBox(W, H) {
   const d = Math.min(W * metrics.cw, H * metrics.lh);   // circle diameter in px
   const side = (d / Math.SQRT2) * 0.96;                  // inscribed square, a little margin
@@ -501,24 +765,33 @@ export function render(state, t) {
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  // round screens: no rectangular border (its corners would be cut off), content inside the circle
-  const box = state.round ? roundBox(W, H) : { x: 3, y: 2, w: W - 6, h: H - 4 };
+  const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
+  const footLeft = [];
+  const footRight = [];
+  if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
+  if (state.demo) footLeft.push(['demo mode', ACC]);
+  // a failed poll while a track is showing goes in the footer
+  if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
+  if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
 
   if (state.round) {
-    if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
-      scr.text(box.x, Math.min(H - 1, box.y + box.h), clip(state.error, box.w), ERR);
+    // a round border instead of the rectangle (its corners would be cut off); content inside it.
+    // A poll error goes under the content instead of in the (narrow) footer.
+    const pollError = state.error && (state.mode === 'playing' || state.mode === 'idle') ? state.error : null;
+    const C = ringFrame(scr, W, H, footLeft.filter(([, st]) => st !== ERR), footRight);
+    switch (state.mode) {
+      case 'setup': screenSetup(scr, roundBox(W, H)); break;
+      case 'login': screenLogin(scr, C, t, state.error); break;
+      case 'idle': screenIdle(scr, C, t, state.playback, pollError); break;
+      case 'error': screenError(scr, C, t, state.error); break;
+      case 'playing': screenPlayingRound(scr, C, t, state.playback, state.color, state.canControl, pollError); break;
+      default: screenWithRecord(scr, C, t, true, [[['loading...', DIM]]]);
     }
-  } else {
-    const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
-    const footLeft = [];
-    const footRight = [];
-    if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
-    if (state.demo) footLeft.push(['demo mode', ACC]);
-    if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
-    if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
-    frame(scr, footLeft, footRight);
+    return scr.toRows();
   }
 
+  const box = { x: 3, y: 2, w: W - 6, h: H - 4 };
+  frame(scr, footLeft, footRight);
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
     case 'login': screenLogin(scr, box, t, state.error); break;
