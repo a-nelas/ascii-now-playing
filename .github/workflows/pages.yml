@@ -1,7 +1,7 @@
 # Publishes both variants to one GitHub Pages site:
 #   main    -> https://a-nelas.github.io/ascii-now-playing/
 #   classic -> https://a-nelas.github.io/ascii-now-playing/classic/
-#   sandbox -> https://a-nelas.github.io/ascii-now-playing/sandbox/ (size tester: sandbox/sizes.html)
+#   sandbox -> https://a-nelas.github.io/ascii-now-playing/sandbox/ (size tester; the app itself is sandbox/app.html)
 # A push to any of them rebuilds the whole site from all branch tips.
 name: pages
 
