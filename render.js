@@ -1,5 +1,5 @@
 // Draws the whole page as a grid of characters and serializes it to HTML for one <pre>.
-import { asciiArt } from './ascii.js';
+import { asciiArt, imageAspect } from './ascii.js';
 import { getLyrics, currentIndex } from './lyrics.js';
 import { REDIRECT_URI } from './config.js';
 
@@ -422,7 +422,9 @@ function trackLines(pb, w, t, lyricRows, canControl) {
 }
 
 function screenPlaying(scr, box, t, pb, color, canControl) {
-  const aspect = metrics.lh / metrics.cw;
+  // columns per row for this image: cell shape x the image's own proportions
+  // (video items can come with a 16:9 thumbnail instead of square art)
+  const aspect = (metrics.lh / metrics.cw) * imageAspect(pb.track.art);
   const sideBySide = box.w >= 76 && box.h >= 14;
   if (sideBySide) {
     // art takes the full height; the text panel takes whatever width is left
