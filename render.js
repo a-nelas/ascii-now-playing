@@ -168,27 +168,22 @@ const hash = (n) => {
   return x - Math.floor(x);
 };
 
-function frame(scr, footerLeft, footerRight) {
+// No border: just the name top-left and the footer items along the bottom row.
+function chrome(scr, footerLeft, footerRight) {
   const { w, h } = scr;
-  for (let x = 1; x < w - 1; x++) { scr.put(x, 0, '-', DIM); scr.put(x, h - 1, '-', DIM); }
-  for (let y = 1; y < h - 1; y++) { scr.put(0, y, '|', DIM); scr.put(w - 1, y, '|', DIM); }
-  for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) scr.put(x, y, '+', DIM);
-
-  scr.segs(2, 0, [['[ ', DIM], ['ascii://', DIM], ['now-playing', ACC], [' ]', DIM]]);
-  const now = new Date();
-  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  if (w > 36) scr.segs(w - clock.length - 6, 0, [['[ ', DIM], [clock, HI], [' ]', DIM]]);
+  const y = h - 2;
+  scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
 
   // footer items: [[label, style], ...] -> "[ label ]"
   let x = 2;
   for (const [label, s] of footerLeft) {
-    x = scr.segs(x, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]) + 1;
+    x = scr.segs(x, y, [['[ ', DIM], [label, s], [' ]', DIM]]) + 1;
   }
   let rx = w - 2;
   for (const [label, s] of [...footerRight].reverse()) {
     const start = rx - strWidth(label) - 4;
     if (start <= x) break;
-    scr.segs(start, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]);
+    scr.segs(start, y, [['[ ', DIM], [label, s], [' ]', DIM]]);
     rx = start - 1;
   }
 }
@@ -389,7 +384,7 @@ export function render(state, t) {
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 2, w: W - 6, h: H - 4 };
+  const box = { x: 3, y: 3, w: W - 6, h: H - 6 };   // leaves a blank row under the header and above the footer
 
   const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
   const footLeft = [];
@@ -399,13 +394,7 @@ export function render(state, t) {
   if (state.demo) footLeft.push(['demo mode', ACC]);
   if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
   if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
-  if (state.mode === 'login') {
-    // home screen: no border or clock, just the name in the corner
-    scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
-    if (state.demo) scr.segs(2, H - 2, [['[ ', DIM], ['demo mode', ACC], [' ]', DIM]]);
-  } else {
-    frame(scr, footLeft, footRight);
-  }
+  chrome(scr, footLeft, footRight);
 
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
