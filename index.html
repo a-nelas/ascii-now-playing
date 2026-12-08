@@ -100,7 +100,8 @@
 
 <script>
 // Built-in screens, grouped. `look` changes how a preview is drawn ('grayN' = N flat gray levels),
-// `note` is shown under its caption.
+// `note` is shown under its caption. Screens that would look the same (same size, same look) share
+// one entry whose note lists them; `was` names the entries merged into it, so saved ticks carry over.
 const ESP32 = 'esp32 cannot run a browser: preview of the resolution only';
 const PRESETS = [
   { group: 'phones / tablets', name: 'phone', w: 375, h: 812, on: true },
@@ -111,24 +112,22 @@ const PRESETS = [
 
   { group: 'computers', name: 'laptop 1366', w: 1366, h: 768 },
   { group: 'computers', name: 'laptop 1440', w: 1440, h: 900 },
-  { group: 'computers', name: '1080p', w: 1920, h: 1080, on: true },
+  { group: 'computers', name: '1080p', w: 1920, h: 1080, on: true, note: 'also: waveshare 5.5" hdmi amoled (rotated), waveshare 15.6" hdmi lcd, portable 13.3" oled monitors', was: ['ws 5.5" amoled landscape', 'oled portable 13.3"', 'ws 15.6" hdmi', 'ws 15.6" dsi'] },
   { group: 'computers', name: '1440p', w: 2560, h: 1440 },
   { group: 'computers', name: 'ultrawide 21:9', w: 2560, h: 1080, on: true },
   { group: 'computers', name: 'super ultrawide 32:9', w: 3840, h: 1080 },
   { group: 'computers', name: '4:3 monitor', w: 1600, h: 1200 },
-  { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920 },
+  { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920, note: 'also: waveshare 5.5" hdmi amoled, portrait', was: ['ws 5.5" amoled'] },
 
-  { group: 'small screens', name: '5" hdmi', w: 800, h: 480, note: 'typical 5" hdmi/dsi panel' },
-  { group: 'small screens', name: 'pi 7"', w: 800, h: 480, on: true, note: 'the original raspberry pi touch display, 7"' },
-  { group: 'small screens', name: 'pi 7" hd', w: 1024, h: 600 },
+  { group: 'small screens', name: '5" / 7" 800x480', w: 800, h: 480, on: true, note: 'the original raspberry pi touch display 7", pimoroni hyperpixel 4.0, most 5" hdmi / dsi panels, esp32-s3 4.3" rgb panels (esp32: resolution only)', was: ['pi 7"', '5" hdmi', 'hyperpixel 4.0', 's3 4.3"'] },
+  { group: 'small screens', name: '7" 1024x600', w: 1024, h: 600, note: 'waveshare 7" dsi touch (c), pi 5 ready; most 7" hdmi panels', was: ['pi 7" hd', 'ws 7" dsi'] },
   { group: 'small screens', name: 'square', w: 800, h: 800 },
-  { group: 'small screens', name: 'bar display', w: 1920, h: 480 },
+  { group: 'small screens', name: 'bar display', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar (rotated) and other 1920x480 bar panels', was: ['ws 8.8" bar landscape'] },
 
   { group: 'esp32', name: 'cyd 2.8"', w: 320, h: 240, note: `esp32-2432s028 "cheap yellow display". ${ESP32}` },
   { group: 'esp32', name: '3.5"', w: 480, h: 320, note: `esp32 3.5" tft (e.g. esp32-3248s035). ${ESP32}` },
   { group: 'esp32', name: 't-display', w: 240, h: 135, note: `lilygo t-display 1.14". ${ESP32}` },
   { group: 'esp32', name: 't-display-s3', w: 320, h: 170, note: `lilygo t-display-s3 1.9". ${ESP32}` },
-  { group: 'esp32', name: 's3 4.3"', w: 800, h: 480, note: `esp32-s3 4.3" rgb panel. ${ESP32}` },
 
   { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, epaper: true, note: '2.13" black/white/red e-paper' },
   { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, epaper: true, look: 'gray8', note: '3.8" e-paper, 8 grays' },
@@ -136,7 +135,7 @@ const PRESETS = [
   { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
   { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
   { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6color', w: 600, h: 448, epaper: true, note: '5.8" 7-color e-paper' },
+  { group: 'inkplate', name: 'inkplate 6color / ws 5.65"', w: 600, h: 448, epaper: true, note: 'inkplate 6color 5.8" and waveshare 5.65" acep, 7-color e-paper', was: ['inkplate 6color', 'ws 5.65" 7-color'] },
   { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, epaper: true, look: 'gray8', note: '9.7" e-paper, 8 grays' },
 
   // small spi panels (e-paper hat / driver hat)
@@ -151,53 +150,38 @@ const PRESETS = [
   { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, epaper: true, look: 'gray2', note: '5.83" e-paper, black/white' },
   { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
   { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
-  // color panels: shown in full color; the real panel has 4-7 fixed inks
-  { group: 'waveshare', name: 'ws 5.65" 7-color', w: 600, h: 448, epaper: true, note: '5.65" acep, 7 fixed colors' },
+  // color panels: shown in full color; the real panel has 4-7 fixed inks (the 5.65" acep is with the inkplate 6color)
   { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, epaper: true, note: '7.3" e6, 6 fixed colors' },
   { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, epaper: true, note: '13.3" e6, 6 fixed colors' },
   // it8951 parallel panels
   { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, epaper: true, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 7.8"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '7.8" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 7.8" / 10.3"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '7.8" and 10.3" it8951 e-paper, 16 grays', was: ['ws 7.8"', 'ws 10.3"'] },
   { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, epaper: true, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 10.3"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '10.3" it8951 e-paper, 16 grays' },
   { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, epaper: true, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
 
   // desktop screens for a raspberry pi 4 / 5 (hdmi, dsi or dpi): oled / amoled and touch
-  { group: 'pi oled', name: 'ws 5.5" amoled', w: 1080, h: 1920, note: 'waveshare 5.5" hdmi amoled, touch, portrait' },
-  { group: 'pi oled', name: 'ws 5.5" amoled landscape', w: 1920, h: 1080, note: 'waveshare 5.5" hdmi amoled, touch, rotated' },
+  // (the 5.5" amoled is under computers: 1080p and portrait monitor)
   { group: 'pi oled', name: 'ws 5" amoled', w: 960, h: 544, note: 'waveshare 5" hdmi amoled, touch' },
   { group: 'pi oled', name: 'ws 10.5" amoled', w: 2560, h: 1600, note: 'waveshare 10.5" hdmi amoled, touch' },
-  { group: 'pi oled', name: 'oled portable 13.3"', w: 1920, h: 1080, note: 'usb-c/hdmi portable oled monitor (many brands), often touch' },
   { group: 'pi oled', name: 'ssd1306 0.96"', w: 128, h: 64, look: 'gray2', note: 'spi/i2c oled module: not a desktop screen, resolution only' },
 
-  { group: 'pi touch', name: 'pi touch 2 5"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5", portrait' },
-  { group: 'pi touch', name: 'pi touch 2 5" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5", rotated' },
-  { group: 'pi touch', name: 'pi touch 2 7"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 7", portrait' },
-  { group: 'pi touch', name: 'pi touch 2 7" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 7", rotated' },
+  { group: 'pi touch', name: 'pi touch 2 5" / 7"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5" and 7", portrait', was: ['pi touch 2 5"', 'pi touch 2 7"'] },
+  { group: 'pi touch', name: 'pi touch 2 5" / 7" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5" and 7", rotated; waveshare 10.1" qled (b), touch', was: ['pi touch 2 5" landscape', 'pi touch 2 7" landscape', 'ws 10.1" qled'] },
   { group: 'pi touch', name: 'pi touch 2 10.1"', w: 1200, h: 1920, note: 'raspberry pi touch display 2, 10.1", portrait' },
-  { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, note: 'raspberry pi touch display 2, 10.1", rotated' },
-  { group: 'pi touch', name: 'hyperpixel 4.0', w: 800, h: 480, note: 'pimoroni hyperpixel 4.0, dpi, touch' },
+  { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, note: 'raspberry pi touch display 2, 10.1", rotated; waveshare 11ep-caplcd 11" hdmi, touch', was: ['ws 11" hdmi'] },
   { group: 'pi touch', name: 'hyperpixel 4.0 square', w: 720, h: 720, note: 'pimoroni hyperpixel 4.0 square, dpi, touch' },
-  { group: 'pi touch', name: 'ws 3.5" dsi', w: 480, h: 800, note: 'waveshare 3.5" dsi lcd (h), touch' },
-  { group: 'pi touch', name: 'ws 4.3" dsi', w: 480, h: 800, note: 'waveshare 4/4.3" dsi, touch' },
+  { group: 'pi touch', name: 'ws 3.5" / 4.3" dsi', w: 480, h: 800, note: 'waveshare 3.5" dsi lcd (h) and 4" / 4.3" dsi, touch', was: ['ws 3.5" dsi', 'ws 4.3" dsi'] },
   { group: 'pi touch', name: 'ws 6.25" dsi', w: 720, h: 1560, note: 'waveshare 6.25" dsi lcd (b), touch' },
-  { group: 'pi touch', name: 'ws 7" dsi', w: 1024, h: 600, note: 'waveshare 7" dsi touch (c), pi 5 ready' },
-  { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready' },
-  { group: 'pi touch', name: 'ws 8.8" bar landscape', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar, touch, rotated' },
+  { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready (rotated: small screens, bar display)' },
   { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, note: 'waveshare 8.9" 600x1600, touch, rotated' },
-  { group: 'pi touch', name: 'ws 10.1" qled', w: 1280, h: 720, note: 'waveshare 10.1" qled (b), touch' },
-  { group: 'pi touch', name: 'ws 11" hdmi', w: 1920, h: 1200, note: 'waveshare 11ep-caplcd, 11" hdmi, touch' },
-  { group: 'pi touch', name: 'ws 15.6" hdmi', w: 1920, h: 1080, note: 'waveshare 15.6" hdmi lcd, touch' },
 
   // round screens: the app gets ?round (everything kept inside the circle) and the preview is masked
-  { group: 'round', name: 'hyperpixel 2.1 round', w: 480, h: 480, round: true, note: 'pimoroni hyperpixel 2.1 round, dpi, touch, pi' },
+  { group: 'round', name: '2.1" round', w: 480, h: 480, round: true, note: `pimoroni hyperpixel 2.1 round (dpi, touch, pi); lilygo t-rgb 2.1", touch (esp32: resolution only)`, was: ['hyperpixel 2.1 round', 't-rgb 2.1" round'] },
   { group: 'round', name: 'ws 3.4" round', w: 800, h: 800, round: true, note: 'waveshare 3.4" round, dsi (c) or hdmi, touch, pi 5 / 4' },
   { group: 'round', name: 'ws 4" round', w: 720, h: 720, round: true, note: 'waveshare 4" round dsi (c), touch, pi 5 / 4' },
-  { group: 'round', name: 'ws 5" round', w: 1080, h: 1080, round: true, note: 'waveshare 5" round hdmi, touch, pi' },
-  { group: 'round', name: 'ws 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 7" hdmi round, touch, pi' },
+  { group: 'round', name: 'ws 5" / 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 5" and 7" round hdmi, touch, pi', was: ['ws 5" round', 'ws 7" round'] },
   { group: 'round', name: '1.28" round', w: 240, h: 240, round: true, note: `gc9a01 lcd: waveshare esp32-s3-lcd-1.28, m5stack dial, seeed round display for xiao. ${ESP32}` },
   { group: 'round', name: '1.43" / 1.75" amoled round', w: 466, h: 466, round: true, note: `waveshare esp32-s3-touch-amoled-1.43 / 1.75, lilygo t-display-s3 amoled 1.43. ${ESP32}` },
-  { group: 'round', name: 't-rgb 2.1" round', w: 480, h: 480, round: true, note: `lilygo t-rgb 2.1", touch. ${ESP32}` },
 ];
 
 // e-paper looks: drop color, then snap to N flat gray levels (gray2 is pure black/white)
@@ -215,6 +199,8 @@ const custom = saved.custom ?? [];
 const enabled = new Set(saved.enabled ?? [...PRESETS.filter((p) => p.on), ...custom].map(id));
 // older saves keyed screens by size only ("800x480"); move them to name|size
 for (const s of [...PRESETS, ...custom]) if (enabled.delete(`${s.w}x${s.h}`)) enabled.add(id(s));
+// merged screens: a tick on any entry folded into one moves to it
+for (const s of PRESETS) for (const n of s.was ?? []) if (enabled.delete(`${n}|${s.w}x${s.h}`)) enabled.add(id(s));
 const $ = (s) => document.getElementById(s);
 for (const k of ['mode', 'art', 'arturl', 'src', 'paper']) if (saved[k] != null) $(k).value = saved[k];
 // zoom defaults to real size (100%); only a zoom picked by hand is remembered,
