@@ -5,12 +5,16 @@ import { render, measure, progressNow } from './render.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo') ? params.get('demo') || 'playing' : null;
+// ?paper: e-paper mode (black on white, no grays or colors, slow redraws)
+const PAPER = params.has('paper') || localStorage.getItem('anp.paper') === 'on';
+if (PAPER) document.documentElement.classList.add('paper');
 
 const state = {
   mode: 'boot',           // boot | setup | login | idle | playing | error
   playback: null,
   error: null,
-  color: localStorage.getItem('anp.color') !== 'mono',
+  color: !PAPER && localStorage.getItem('anp.color') !== 'mono',
+  paper: PAPER,
   demo: !!DEMO,
   canControl: false,      // token has user-modify-playback-state (always true in demo)
 };
@@ -97,7 +101,9 @@ function draw() {
   }
   paint(render(state, performance.now() / 1000));
   // a full frame renders in well under 1 ms, and paint() only touches rows that changed
-  const fps = state.mode === 'playing' ? (pb.isPlaying ? 8 : 2) : state.mode === 'setup' ? 1 : 10;
+  // e-paper panels take a second or more per refresh, so redraw once a second at most
+  const fps = state.paper ? 1
+    : state.mode === 'playing' ? (pb.isPlaying ? 8 : 2) : state.mode === 'setup' ? 1 : 10;
   drawTimer = setTimeout(draw, document.hidden ? 1000 : 1000 / fps);
 }
 
@@ -211,7 +217,7 @@ screen.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const playing = state.mode === 'playing';
-  if (e.key === 'c' && playing) actions.color();
+  if (e.key === 'c' && playing && !state.paper) actions.color();
   if (e.key === 'r' && ['playing', 'idle', 'error'].includes(state.mode)) actions.retry();
   if (!playing || !state.canControl) return;
   if (e.key === ' ') { e.preventDefault(); togglePlay(); }

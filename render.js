@@ -204,8 +204,10 @@ function drawRecord(scr, cx, cy, R, t, spinning) {
   }
 }
 
+let paper = false;   // e-paper mode: art is drawn as dark ink on a light page
+
 function drawArt(scr, x, y, cols, rows, url, color, t) {
-  const res = url ? asciiArt(url, cols, rows) : { status: 'error' };
+  const res = url ? asciiArt(url, cols, rows, paper) : { status: 'error' };
   if (res.status === 'ok') {
     res.cells.forEach((row, yy) => row.forEach(([ch, r, g, b], xx) => {
       scr.put(x + xx, y + yy, ch, color ? rgb(r, g, b) : null);
@@ -457,6 +459,7 @@ function screenPlaying(scr, box, t, pb, color, canControl) {
 /* ---------- entry ---------- */
 
 export function render(state, t) {
+  paper = !!state.paper;
   if (!metrics) measure();
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
