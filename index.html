@@ -118,10 +118,8 @@ const PRESETS = [
   { group: 'computers', name: '4:3 monitor', w: 1600, h: 1200 },
   { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920 },
 
-  { group: 'small screens', name: 'pi touch 2 5"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5", portrait' },
-  { group: 'small screens', name: 'pi touch 2 5" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5", rotated' },
   { group: 'small screens', name: '5" hdmi', w: 800, h: 480, note: 'typical 5" hdmi/dsi panel' },
-  { group: 'small screens', name: 'pi 7"', w: 800, h: 480, on: true },
+  { group: 'small screens', name: 'pi 7"', w: 800, h: 480, on: true, note: 'the original raspberry pi touch display, 7"' },
   { group: 'small screens', name: 'pi 7" hd', w: 1024, h: 600 },
   { group: 'small screens', name: 'square', w: 800, h: 800 },
   { group: 'small screens', name: 'bar display', w: 1920, h: 480 },
@@ -172,6 +170,8 @@ const PRESETS = [
   { group: 'pi oled', name: 'oled portable 13.3"', w: 1920, h: 1080, note: 'usb-c/hdmi portable oled monitor (many brands), often touch' },
   { group: 'pi oled', name: 'ssd1306 0.96"', w: 128, h: 64, look: 'gray2', note: 'spi/i2c oled module: not a desktop screen, resolution only' },
 
+  { group: 'pi touch', name: 'pi touch 2 5"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5", portrait' },
+  { group: 'pi touch', name: 'pi touch 2 5" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5", rotated' },
   { group: 'pi touch', name: 'pi touch 2 7"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 7", portrait' },
   { group: 'pi touch', name: 'pi touch 2 7" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 7", rotated' },
   { group: 'pi touch', name: 'pi touch 2 10.1"', w: 1200, h: 1920, note: 'raspberry pi touch display 2, 10.1", portrait' },
@@ -186,8 +186,8 @@ const PRESETS = [
   { group: 'pi touch', name: 'ws 8.8" bar landscape', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar, touch, rotated' },
   { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, note: 'waveshare 8.9" 600x1600, touch, rotated' },
   { group: 'pi touch', name: 'ws 10.1" qled', w: 1280, h: 720, note: 'waveshare 10.1" qled (b), touch' },
-  { group: 'pi touch', name: 'ws 11" hdmi', w: 1920, h: 1200, note: 'waveshare 11" hdmi, touch' },
-  { group: 'pi touch', name: 'ws 15.6" dsi', w: 1920, h: 1080, note: 'waveshare 15.6" dsi lcd (b), touch' },
+  { group: 'pi touch', name: 'ws 11" hdmi', w: 1920, h: 1200, note: 'waveshare 11ep-caplcd, 11" hdmi, touch' },
+  { group: 'pi touch', name: 'ws 15.6" hdmi', w: 1920, h: 1080, note: 'waveshare 15.6" hdmi lcd, touch' },
 
   // round screens: the app gets ?round (everything kept inside the circle) and the preview is masked
   { group: 'round', name: 'hyperpixel 2.1 round', w: 480, h: 480, round: true, note: 'pimoroni hyperpixel 2.1 round, dpi, touch, pi' },
