@@ -50,8 +50,8 @@ The `classic` branch has the same features with the bordered layout, clock and b
 
 ## Playback controls
 
-`[ || ]` / `[ |> ]` pauses and resumes, `[ >| ]` skips to the next track, and clicking the
-progress bar seeks. These need Spotify Premium and the `user-modify-playback-state`
+`[ pause ]` / `[ play ]` and `[ next ]` sit on the time row under the progress bar.
+Clicking the progress bar seeks, and clicking a synced lyric line jumps to that line. These need Spotify Premium and the `user-modify-playback-state`
 permission; logins from before the controls existed show `[ enable controls ]`, which
 logs in again to grant it. Buttons Spotify currently disallows (ads, some radio) are dimmed.
 
