@@ -6,7 +6,7 @@ including the album art.
 Live:
 - https://a-nelas.github.io/ascii-now-playing/ (`main`)
 - https://a-nelas.github.io/ascii-now-playing/classic/ (`classic`: border, header, clock, bottom buttons)
-- https://a-nelas.github.io/ascii-now-playing/sandbox/sizes.html (`sandbox`: previews the page at many
+- https://a-nelas.github.io/ascii-now-playing/sandbox/ (`sandbox`: previews the page at many
   screen sizes and ratios side by side, plus your own custom sizes)
 
 ## How it works
