@@ -85,11 +85,11 @@
     </select>
     <label>zoom</label>
     <select id="zoom">
-      <option value="fit">fit</option>
-      <option value="0.25">25%</option>
-      <option value="0.5">50%</option>
+      <option value="1" selected>100% (real size)</option>
       <option value="0.75">75%</option>
-      <option value="1">100%</option>
+      <option value="0.5">50%</option>
+      <option value="0.25">25%</option>
+      <option value="fit">fit</option>
     </select>
     <button id="reload">[ reload all ]</button>
   </div>
@@ -216,7 +216,12 @@ const enabled = new Set(saved.enabled ?? [...PRESETS.filter((p) => p.on), ...cus
 // older saves keyed screens by size only ("800x480"); move them to name|size
 for (const s of [...PRESETS, ...custom]) if (enabled.delete(`${s.w}x${s.h}`)) enabled.add(id(s));
 const $ = (s) => document.getElementById(s);
-for (const k of ['mode', 'art', 'arturl', 'src', 'zoom', 'paper']) if (saved[k] != null) $(k).value = saved[k];
+for (const k of ['mode', 'art', 'arturl', 'src', 'paper']) if (saved[k] != null) $(k).value = saved[k];
+// zoom defaults to real size (100%); only a zoom picked by hand is remembered,
+// so older saves (which always stored "fit") start at real size too
+let zoomPicked = !!saved.zoomPicked;
+if (zoomPicked && saved.zoom != null) $('zoom').value = saved.zoom;
+if (!$('zoom').value) $('zoom').value = '1';
 if (!$('paper').value) $('paper').value = 'auto';
 // a saved value that no longer exists (e.g. the old "./") would frame this page inside itself
 if (!$('src').value) $('src').selectedIndex = 0;
@@ -230,7 +235,7 @@ function ratio(w, h) {
 function save() {
   localStorage.setItem(KEY, JSON.stringify({
     custom, enabled: [...enabled],
-    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value, paper: $('paper').value,
+    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value, zoomPicked, paper: $('paper').value,
   }));
 }
 
@@ -333,7 +338,7 @@ for (const k of ['cw', 'ch', 'cratio']) $(k).addEventListener('keydown', (e) => 
 
 $('art').onchange = () => { $('arturl').hidden = $('art').value !== 'custom'; save(); renderGrid(); };
 $('arturl').onchange = () => { save(); renderGrid(); };
-for (const k of ['mode', 'src', 'zoom', 'paper']) $(k).onchange = () => { save(); renderGrid(); };
+for (const k of ['mode', 'src', 'zoom', 'paper']) $(k).onchange = () => { if (k === 'zoom') zoomPicked = true; save(); renderGrid(); };
 $('reload').onclick = renderGrid;
 $('arturl').hidden = $('art').value !== 'custom';
 
