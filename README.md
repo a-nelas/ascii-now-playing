@@ -42,11 +42,23 @@ Then open http://127.0.0.1:8000/.
 
 Demo modes (no login needed): `?demo` (placeholder lyrics), `?demo=lrclib` (a real song,
 fetching real lyrics), `?demo=idle`, `?demo=login`, `?demo=setup`, `?demo=error`,
-`?demo=noart`, and `?demo&art=<image url>` to preview any cover.
+`?demo=noart`, `?demo=locked` (all controls disallowed), `?demo=nocontrols` (permission
+missing), and `?demo&art=<image url>` to preview any cover. Controls work on the demo's
+local state.
 
 The `classic` branch has the same features with the bordered layout, clock and bottom buttons.
 
+## Playback controls
+
+`[ || ]` / `[ |> ]` pauses and resumes, `[ >| ]` skips to the next track, and clicking the
+progress bar seeks. These need Spotify Premium and the `user-modify-playback-state`
+permission; logins from before the controls existed show `[ enable controls ]`, which
+logs in again to grant it. Buttons Spotify currently disallows (ads, some radio) are dimmed.
+
 ## Keys
 
+- `space` pause / resume
+- `n` next track
+- `←` / `→` seek 10 s back / forward
 - `c` toggles color / monochrome art
 - `r` refreshes now

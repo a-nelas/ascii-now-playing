@@ -1,25 +1,30 @@
 import { getAccessToken, refreshToken } from './auth.js';
 
-const ENDPOINT = 'https://api.spotify.com/v1/me/player?additional_types=track,episode';
+const API = 'https://api.spotify.com/v1';
 
-const call = (token) => fetch(ENDPOINT, { headers: { Authorization: `Bearer ${token}` } });
+// Authorized request; on 401 refreshes the token once and retries. Returns null if logged out.
+async function request(method, path) {
+  const send = (token) => fetch(API + path, { method, headers: { Authorization: `Bearer ${token}` } });
+  let token = await getAccessToken();
+  if (!token) return null;
+  let res = await send(token);
+  if (res.status === 401) {
+    await refreshToken();
+    token = await getAccessToken();
+    if (!token) return null;
+    res = await send(token);
+  }
+  return res;
+}
 
 // Returns one of:
 //   { status: 'logged_out' }
 //   { status: 'rate_limited', retryAfter }
 //   { status: 'idle', ... }
-//   { status: 'playing', isPlaying, progress, fetchedAt, device, track: {...} }
+//   { status: 'playing', isPlaying, progress, fetchedAt, device, disallows, track: {...} }
 export async function fetchPlayback() {
-  let token = await getAccessToken();
-  if (!token) return { status: 'logged_out' };
-
-  let res = await call(token);
-  if (res.status === 401) {
-    await refreshToken();
-    token = await getAccessToken();
-    if (!token) return { status: 'logged_out' };
-    res = await call(token);
-  }
+  const res = await request('GET', '/me/player?additional_types=track,episode');
+  if (!res) return { status: 'logged_out' };
   if (res.status === 204 || res.status === 202) return { status: 'idle' };
   if (res.status === 429) {
     return { status: 'rate_limited', retryAfter: Number(res.headers.get('Retry-After')) || 30 };
@@ -27,6 +32,27 @@ export async function fetchPlayback() {
   if (!res.ok) throw new Error(`spotify api error ${res.status}`);
   return normalize(await res.json());
 }
+
+/* ---------- playback controls (need Premium + user-modify-playback-state) ---------- */
+
+async function control(method, path) {
+  const res = await request(method, path);
+  if (!res) throw new Error('not logged in');
+  if (res.ok) return;
+  const body = await res.json().catch(() => ({}));
+  const reason = body?.error?.reason;
+  if (res.status === 404) throw new Error('no active spotify device');
+  if (res.status === 403) {
+    throw new Error(reason === 'PREMIUM_REQUIRED' ? 'controls need spotify premium' : 'spotify did not allow that right now');
+  }
+  if (res.status === 429) throw new Error('rate limited, try again in a moment');
+  throw new Error(body?.error?.message || `spotify api error ${res.status}`);
+}
+
+export const pause = () => control('PUT', '/me/player/pause');
+export const resume = () => control('PUT', '/me/player/play');
+export const next = () => control('POST', '/me/player/next');
+export const seek = (ms) => control('PUT', `/me/player/seek?position_ms=${Math.max(0, Math.round(ms))}`);
 
 function normalize(j) {
   const base = {
@@ -37,6 +63,7 @@ function normalize(j) {
     repeat: j.repeat_state || 'off',
     device: j.device ? { name: j.device.name, volume: j.device.volume_percent } : null,
     kind: j.currently_playing_type,
+    disallows: j.actions?.disallows ?? {},   // e.g. { pausing: true, skipping_next: true }
   };
   const item = j.item;
   if (!item) return { status: 'idle', ...base };

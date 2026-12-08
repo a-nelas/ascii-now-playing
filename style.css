@@ -34,6 +34,13 @@ a.sub  { color: #c8c8c8; }
 a:hover,
 a:focus-visible { background: #1ed760; color: #0a0a0a; outline: none; }
 
+/* the progress bar is a seek target: brighten it on hover instead of a green block */
+a.seek { cursor: pointer; }
+a.seek.acc { color: #1ed760; }
+a.seek.dim { color: #555; }
+a.seek:hover,
+a.seek:focus-visible { background: none; color: #8cffb4; }
+
 .sr-only {
   position: absolute;
   width: 1px;

@@ -21,7 +21,7 @@ const rgb = (r, g, b) => {
   const hex = `#${q(r)}${q(g)}${q(b)}`;
   return style(hex, `<span style="color:${hex}">`, '</span>');
 };
-const action = (name, c = 'btn') => style(`a:${name}`, `<a href="#" data-action="${name}" class="${c}">`, '</a>');
+const action = (name, c = 'btn') => style(`a:${name}:${c}`, `<a href="#" data-action="${name}" class="${c}">`, '</a>');
 const link = (url, c = 'link') =>
   style(`h:${c}:${url}`, `<a href="${escText(url)}" target="_blank" rel="noopener" class="${c}">`, '</a>');
 
@@ -354,7 +354,25 @@ function screenError(scr, box, t, error) {
 export const progressNow = (pb) =>
   pb.isPlaying ? Math.min(pb.track.duration, pb.progress + (Date.now() - pb.fetchedAt)) : pb.progress;
 
-function trackLines(pb, w, t, lyricRows) {
+// [ || ]   [ >| ] centered in w; disallowed buttons are dim and not clickable.
+function controlsLine(pb, w, canControl) {
+  let segs;
+  if (!canControl) {
+    segs = [['[ enable controls ]', action('login')]];
+  } else {
+    const d = pb.disallows ?? {};
+    const toggleOff = pb.isPlaying ? d.pausing : d.resuming;
+    segs = [
+      [pb.isPlaying ? '[ || ]' : '[ |> ]', toggleOff ? DIM : action('toggle')],
+      ['   ', null],
+      ['[ >| ]', d.skipping_next ? DIM : action('next')],
+    ];
+  }
+  const pad = Math.max(0, Math.floor((w - segWidth(segs)) / 2));
+  return [[' '.repeat(pad), null], ...segs];
+}
+
+function trackLines(pb, w, t, lyricRows, canControl) {
   const { track } = pb;
   const progress = progressNow(pb);
   const ratio = track.duration ? progress / track.duration : 0;
@@ -378,8 +396,12 @@ function trackLines(pb, w, t, lyricRows) {
   if (meta) lines.push([['      ', null], [clip(meta, w - 6), DIM]]);
   lines.push(
     [],
-    [['[', DIM], [bar, pb.isPlaying ? ACC : DIM], [']', DIM]],
+    // the bar itself is the seek target: app.js maps the click position to a time
+    [['[', DIM], [bar, canControl && !pb.disallows?.seeking
+      ? action('seek', pb.isPlaying ? 'seek acc' : 'seek dim')
+      : (pb.isPlaying ? ACC : DIM)], [']', DIM]],
     [[cur, HI], [' '.repeat(Math.max(1, w - cur.length - tot.length)), null], [tot, DIM]],
+    controlsLine(pb, w, canControl),
   );
   if (lyricRows) lines.push([], ...lyricLines(getLyrics(track), progress, w, lyricRows));
   if (pb.device?.name) {
@@ -390,7 +412,7 @@ function trackLines(pb, w, t, lyricRows) {
   return lines;
 }
 
-function screenPlaying(scr, box, t, pb, color) {
+function screenPlaying(scr, box, t, pb, color, canControl) {
   const aspect = metrics.lh / metrics.cw;
   const sideBySide = box.w >= 76 && box.h >= 14;
   if (sideBySide) {
@@ -401,14 +423,14 @@ function screenPlaying(scr, box, t, pb, color) {
     const artCols = Math.round(artRows * aspect);
     const textW = Math.min(100, box.w - artCols - gap);
     // lyrics fill the rows the rest of the panel doesn't use
-    const lyricRows = Math.max(2, Math.min(12, box.h - trackLines(pb, textW, t, 0).length - 1));
-    const lines = trackLines(pb, textW, t, lyricRows);
+    const lyricRows = Math.max(2, Math.min(12, box.h - trackLines(pb, textW, t, 0, canControl).length - 1));
+    const lines = trackLines(pb, textW, t, lyricRows, canControl);
     const x0 = box.x + Math.max(0, Math.floor((box.w - artCols - gap - textW) / 2));
     drawArt(scr, x0, box.y + Math.floor((box.h - artRows) / 2), artCols, artRows, pb.track.art, color, t);
     drawLines(scr, x0 + artCols + gap, box.y + Math.max(0, Math.floor((box.h - lines.length) / 2)), textW, lines);
   } else {
     const textW = Math.min(box.w, 100);
-    const lines = trackLines(pb, textW, t, 3);
+    const lines = trackLines(pb, textW, t, 3, canControl);
     let artRows = Math.min(box.h - lines.length - 1, Math.floor(box.w / aspect));
     if (artRows < 6) artRows = 0;
     const artCols = Math.min(box.w, Math.round(artRows * aspect));
@@ -438,7 +460,7 @@ export function render(state, t) {
     case 'login': screenLogin(scr, box, t, state.error); break;
     case 'idle': screenIdle(scr, box, t, state.playback); break;
     case 'error': screenError(scr, box, t, state.error); break;
-    case 'playing': screenPlaying(scr, box, t, state.playback, state.color); break;
+    case 'playing': screenPlaying(scr, box, t, state.playback, state.color, state.canControl); break;
     default: screenWithRecord(scr, box, t, true, [[['loading...', DIM]]]);
   }
   return scr.toRows();
