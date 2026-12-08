@@ -293,7 +293,9 @@ function renderGrid() {
     frame.loading = 'lazy';
     // e-paper screens get the page's own ?paper mode unless it is switched off
     const paper = $('paper').value === 'all' || ($('paper').value === 'auto' && s.epaper);
-    frame.src = paper ? url.replace('?', '?paper&') : url;
+    // round screens also get the page's ?round layout, which keeps everything inside the circle
+    const flags = (paper ? 'paper&' : '') + (s.round ? 'round&' : '');
+    frame.src = url.replace('?', `?${flags}`);
     vp.append(frame);
     fig.append(vp);
     grid.append(fig);
