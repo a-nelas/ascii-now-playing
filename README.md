@@ -87,6 +87,9 @@ height, so nothing gets cut off and the whole display is used:
 On small round screens the times next to the buttons are dropped first, then lyric lines, then the
 cover. Album and device details aren't shown on round screens. It combines with `?paper`.
 
+Classic draws a dotted ring on the circle's edge instead of its rectangular border, with the
+clock and header at the top and its buttons at the bottom, inside the ring.
+
 ## E-paper mode
 
 Add `?paper` to the URL (or set `localStorage['anp.paper'] = 'on'`) for black ink on a white
