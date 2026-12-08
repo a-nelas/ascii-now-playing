@@ -3,6 +3,7 @@ import { asciiArt } from './ascii.js';
 import { REDIRECT_URI } from './config.js';
 
 const TAU = Math.PI * 2;
+const LABEL_RAMP = ':-=+*#%@';
 
 /* ---------- styles: cached so runs of identical style can be merged ---------- */
 
@@ -205,11 +206,15 @@ function drawRecord(scr, cx, cy, R, t, spinning) {
       const theta = Math.atan2(ny, nx);
       const rel = (((theta - rot) % TAU) + TAU) % TAU;
       let ch, s;
-      if (d < 0.08) { ch = '.'; s = HI; }
-      else if (d < 0.34) {
-        ch = rel < 0.45 ? ' ' : d < 0.2 ? 'o' : '@';
-        s = ACC;
-      } else if (d > 0.95) { ch = 'o'; s = DIM; }
+      if (d < 0.07) { ch = ' '; }                      // spindle hole
+      else if (d < 0.27) {
+        // label: a sweep that is brightest at its leading edge and fades out behind it
+        const k = rel / TAU;                           // 0 = just ahead of the edge, 1 = right behind it
+        ch = LABEL_RAMP[Math.min(LABEL_RAMP.length - 1, Math.floor(k * LABEL_RAMP.length))];
+        s = rgb(Math.round(18 + 12 * k), Math.round(90 + 125 * k), Math.round(44 + 52 * k));
+      } else if (d < 0.34) { ch = 'o'; s = rgb(24, 120, 60); }   // label rim
+      else if (d < 0.41) { ch = ' '; }                 // gap between label and grooves
+      else if (d > 0.95) { ch = 'o'; s = DIM; }
       else {
         const glare = Math.abs(Math.cos(theta + Math.PI / 4)) > 0.96;
         const ring = Math.floor(d * 22);
@@ -288,7 +293,6 @@ function screenWithRecord(scr, box, t, spinning, lines) {
 function screenLogin(scr, box, t, error) {
   const lines = [
     [['n o w   p l a y i n g', HI]],
-    [['what am i listening to, in plain text', DIM]],
     [],
     [['[ LOGIN WITH SPOTIFY ]', action('login')]],
   ];
@@ -395,7 +399,13 @@ export function render(state, t) {
   if (state.demo) footLeft.push(['demo mode', ACC]);
   if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
   if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
-  frame(scr, footLeft, footRight);
+  if (state.mode === 'login') {
+    // home screen: no border or clock, just the name in the corner
+    scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
+    if (state.demo) scr.segs(2, H - 2, [['[ ', DIM], ['demo mode', ACC], [' ]', DIM]]);
+  } else {
+    frame(scr, footLeft, footRight);
+  }
 
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
