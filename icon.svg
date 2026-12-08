@@ -1,13 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- the page's vinyl record drawn with characters: o rim, : . grooves, green (@) label.
-       A 9-column grid, 6.56 units per column; each row is placed by its column offset. -->
-  <rect width="64" height="64" rx="12" fill="#0a0a0a"/>
-  <g font-family="ui-monospace, Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="700"
-     lengthAdjust="spacingAndGlyphs">
-    <text x="15.6" y="12" textLength="32.8" lengthAdjust="spacingAndGlyphs" fill="#9a9a9a">.ooo.</text>
-    <text x="9.06" y="24" textLength="45.9" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.:.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
-    <text x="2.5" y="36" textLength="59" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.</tspan><tspan fill="#1ed760">(@)</tspan><tspan fill="#5c5c5c">.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
-    <text x="9.06" y="48" textLength="45.9" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.:.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
-    <text x="15.6" y="60" textLength="32.8" lengthAdjust="spacingAndGlyphs" fill="#9a9a9a">'ooo'</text>
-  </g>
+  <!-- one ASCII character that reads as a spinning record, sized to fill the whole icon so it
+       stays legible at 16 px tab size; transparent background -->
+  <text x="32" y="52" text-anchor="middle" textLength="62" lengthAdjust="spacingAndGlyphs"
+        font-family="ui-monospace, Consolas, Menlo, 'DejaVu Sans Mono', monospace"
+        font-size="66" font-weight="700" fill="#1ed760">@</text>
 </svg>
