@@ -1,7 +1,7 @@
 // Spotify Authorization Code flow with PKCE: runs entirely in the browser, no client secret.
 import { SPOTIFY_CLIENT_ID as CLIENT_ID, REDIRECT_URI } from './config.js';
 
-const SCOPES = 'user-read-currently-playing user-read-playback-state';
+const SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
 const TOKEN_KEY = 'anp.token';
 const VERIFIER_KEY = 'anp.verifier';
 const STATE_KEY = 'anp.state';
@@ -17,6 +17,8 @@ const loadToken = () => {
 const saveToken = (t) => localStorage.setItem(TOKEN_KEY, JSON.stringify(t));
 
 export const isLoggedIn = () => !!loadToken();
+// Tokens from before playback controls existed have no scope recorded: treat as missing.
+export const hasScope = (name) => (loadToken()?.scope ?? '').split(' ').includes(name);
 export const logout = () => localStorage.removeItem(TOKEN_KEY);
 
 export async function login() {
@@ -73,10 +75,12 @@ async function requestToken(fields) {
     err.status = res.status;
     throw err;
   }
+  const prev = loadToken();
   saveToken({
     access: json.access_token,
     // Spotify may rotate the refresh token; keep the old one if it doesn't.
-    refresh: json.refresh_token || loadToken()?.refresh,
+    refresh: json.refresh_token || prev?.refresh,
+    scope: json.scope ?? prev?.scope ?? '',
     expires: Date.now() + json.expires_in * 1000,
   });
 }

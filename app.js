@@ -1,6 +1,6 @@
 import { SPOTIFY_CLIENT_ID } from './config.js';
-import { login, logout, handleRedirect, isLoggedIn } from './auth.js';
-import { fetchPlayback } from './spotify.js';
+import { login, logout, handleRedirect, isLoggedIn, hasScope } from './auth.js';
+import * as spotify from './spotify.js';
 import { render, measure, progressNow } from './render.js';
 
 const params = new URLSearchParams(location.search);
@@ -12,6 +12,7 @@ const state = {
   error: null,
   color: localStorage.getItem('anp.color') !== 'mono',
   demo: !!DEMO,
+  canControl: false,      // token has user-modify-playback-state (always true in demo)
 };
 
 const screen = document.getElementById('screen');
@@ -28,7 +29,7 @@ async function poll() {
   // Spotify rate-limits over a rolling 30 s window; 3 s = 10 requests per window.
   let delay = document.hidden ? 30_000 : 3_000;
   try {
-    const pb = DEMO ? demoPlayback() : await fetchPlayback();
+    const pb = DEMO ? demoPlayback() : await spotify.fetchPlayback();
     if (pb.status === 'logged_out') {
       setMode('login');
       return;
@@ -100,9 +101,68 @@ function draw() {
   drawTimer = setTimeout(draw, document.hidden ? 1000 : 1000 / fps);
 }
 
+/* ---------- playback controls ---------- */
+
+// Update the screen right away, send the command, then re-poll shortly after so the
+// page catches up with what Spotify actually did.
+async function command(optimistic, send, demoSend) {
+  const pb = state.playback;
+  if (state.mode !== 'playing' || !pb?.track || !state.canControl) return;
+  optimistic?.(pb);
+  setMode('playing');
+  try {
+    if (DEMO) demoSend();
+    else await send();
+    state.error = null;
+  } catch (e) {
+    state.error = e?.message || String(e);
+  }
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, DEMO ? 0 : 600);
+}
+
+const rebase = (pb) => { pb.progress = progressNow(pb); pb.fetchedAt = Date.now(); };
+
+function togglePlay() {
+  const pb = state.playback;
+  if (!pb) return;
+  const wasPlaying = pb.isPlaying;
+  if (wasPlaying ? pb.disallows?.pausing : pb.disallows?.resuming) return;
+  command(
+    (p) => { rebase(p); p.isPlaying = !wasPlaying; },
+    wasPlaying ? spotify.pause : spotify.resume,
+    () => demoControl(wasPlaying ? 'pause' : 'resume'),
+  );
+}
+
+function skipNext() {
+  if (state.playback?.disallows?.skipping_next) return;
+  command(null, spotify.next, () => demoControl('next'));
+}
+
+function seekTo(ms) {
+  const pb = state.playback;
+  if (!pb?.track || pb.disallows?.seeking) return;
+  const target = Math.max(0, Math.min(pb.track.duration - 1000, ms));
+  command(
+    (p) => { p.progress = target; p.fetchedAt = Date.now(); },
+    () => spotify.seek(target),
+    () => demoControl('seek', target),
+  );
+}
+
 /* ---------- input ---------- */
 
 const actions = {
+  toggle: togglePlay,
+  next: skipNext,
+  // the click position along the bar picks the time
+  seek: (e, el) => {
+    if (e?.clientX == null || !state.playback?.track) return;
+    const r = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    seekTo(ratio * state.playback.track.duration);
+  },
   login: () => login().catch((e) => { state.error = e.message; draw(); }),
   logout: () => {
     logout();
@@ -120,17 +180,33 @@ const actions = {
   demo: () => location.assign('?demo'),
 };
 
+// Mouse/touch actions fire on pointerdown, so a row repainting between press and release
+// can't swallow them. Keyboard activation (Enter on a focused link) arrives as a click
+// with detail 0.
+screen.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const a = e.target.closest('a[data-action]');
+  if (!a) return;
+  e.preventDefault();
+  actions[a.dataset.action]?.(e, a);
+});
 screen.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-action]');
   if (!a) return;
   e.preventDefault();
-  actions[a.dataset.action]?.();
+  if (e.detail === 0) actions[a.dataset.action]?.(e, a);
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'c' && state.mode === 'playing') actions.color();
+  const playing = state.mode === 'playing';
+  if (e.key === 'c' && playing) actions.color();
   if (e.key === 'r' && ['playing', 'idle', 'error'].includes(state.mode)) actions.retry();
+  if (!playing || !state.canControl) return;
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  if (e.key === 'n') skipNext();
+  if (e.key === 'ArrowLeft') seekTo(progressNow(state.playback) - 10_000);
+  if (e.key === 'ArrowRight') seekTo(progressNow(state.playback) + 10_000);
 });
 
 window.addEventListener('resize', () => { measure(); draw(); });
@@ -143,10 +219,26 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', pollIfActive);
 
-/* ---------- demo mode (?demo, ?demo=lrclib, ?demo=idle, ?demo=login, ?demo=setup, ?demo=error, ?demo=noart) ---------- */
+/* ---------- demo mode ----------
+   ?demo, ?demo=lrclib, ?demo=idle, ?demo=login, ?demo=setup, ?demo=error, ?demo=noart,
+   ?demo=locked (every control disallowed), ?demo=nocontrols (permission missing) */
 
 let demoCover = null;
-const demoStart = Date.now() - 83_000;
+let demoStart = Date.now() - 83_000;   // wall-clock time the demo track "started"
+let demoPausedAt = null;               // progress (ms) while paused, else null
+
+const demoProgress = (duration) =>
+  demoPausedAt ?? (Date.now() - demoStart) % duration;
+
+// The controls act on local state in demo mode; no Spotify calls.
+function demoControl(kind, ms) {
+  const duration = state.playback?.track?.duration ?? 1;
+  const now = demoProgress(duration);
+  if (kind === 'pause') demoPausedAt = now;
+  if (kind === 'resume') { demoStart = Date.now() - now; demoPausedAt = null; }
+  if (kind === 'next') { demoStart = Date.now(); if (demoPausedAt != null) demoPausedAt = 0; }
+  if (kind === 'seek') { demoStart = Date.now() - ms; if (demoPausedAt != null) demoPausedAt = ms; }
+}
 
 function makeDemoCover() {
   const c = document.createElement('canvas');
@@ -192,7 +284,8 @@ function demoPlayback() {
   demoCover ??= makeDemoCover();
   const base = {
     status: 'playing',
-    isPlaying: true,
+    isPlaying: demoPausedAt == null,
+    disallows: DEMO === 'locked' ? { pausing: true, resuming: true, seeking: true, skipping_next: true } : {},
     fetchedAt: Date.now(),
     shuffle: true,
     repeat: 'off',
@@ -203,7 +296,7 @@ function demoPlayback() {
     const duration = 369_000;
     return {
       ...base,
-      progress: (Date.now() - demoStart) % duration,
+      progress: demoProgress(duration),
       track: {
         id: 'demo-lrclib', kind: 'track',
         title: 'Get Lucky (feat. Pharrell Williams and Nile Rodgers)',
@@ -220,7 +313,7 @@ function demoPlayback() {
   const duration = 214_000;
   return {
     ...base,
-    progress: (Date.now() - demoStart) % duration,
+    progress: demoProgress(duration),
     track: {
       id: 'demo', kind: 'track',
       title: 'Midnight Character Set (Extended Terminal Mix)',
@@ -242,6 +335,7 @@ async function boot() {
   measure();
   draw();
   if (DEMO) {
+    state.canControl = DEMO !== 'nocontrols';
     if (DEMO === 'login') return setMode('login');
     if (DEMO === 'setup') return setMode('setup');
     return poll();
@@ -252,6 +346,8 @@ async function boot() {
   } catch (e) {
     state.error = e.message;
   }
+  // older logins lack the playback-control permission: the page offers "enable controls"
+  state.canControl = hasScope('user-modify-playback-state');
   if (isLoggedIn()) poll();
   else setMode('login');
 }
