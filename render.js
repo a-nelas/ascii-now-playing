@@ -494,7 +494,6 @@ export function render(state, t) {
   const footLeft = [];
   const footRight = [];
   if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
-  if (loggedIn) footLeft.push(['r: refresh', action('retry', 'link')]);
   if (state.demo) footLeft.push(['demo mode', ACC]);
   if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
   if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
