@@ -458,17 +458,29 @@ function screenPlaying(scr, box, t, pb, color, canControl) {
 
 /* ---------- entry ---------- */
 
+// Round screens (?round): everything goes in the largest square that fits inside the circle,
+// measured in pixels because character cells are taller than they are wide.
+function roundBox(W, H) {
+  const d = Math.min(W * metrics.cw, H * metrics.lh);   // circle diameter in px
+  const side = (d / Math.SQRT2) * 0.96;                  // inscribed square, a little margin
+  const w = Math.min(W, Math.floor(side / metrics.cw));
+  const h = Math.min(H, Math.floor(side / metrics.lh));
+  return { x: Math.floor((W - w) / 2), y: Math.floor((H - h) / 2), w, h };
+}
+
 export function render(state, t) {
   paper = !!state.paper;
   if (!metrics) measure();
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 2, w: W - 6, h: H - 3 };
+  const box = state.round ? roundBox(W, H) : { x: 3, y: 2, w: W - 6, h: H - 3 };
 
   // a failed poll while a track is showing: say so quietly on the bottom row
+  // (round screens: just under the content, which is still inside the circle)
   if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
-    scr.text(2, H - 1, clip(state.error, W - 4), ERR);
+    if (state.round) scr.text(box.x, Math.min(H - 1, box.y + box.h), clip(state.error, box.w), ERR);
+    else scr.text(2, H - 1, clip(state.error, W - 4), ERR);
   }
 
   switch (state.mode) {
