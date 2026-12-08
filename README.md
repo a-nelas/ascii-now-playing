@@ -10,9 +10,16 @@ Live: https://a-nelas.github.io/ascii-now-playing/
 - Pure HTML/CSS/JS ES modules, no build step, hosted on GitHub Pages.
 - Login uses Spotify's **Authorization Code + PKCE** flow in the browser, so there is
   no client secret and no backend. Tokens are kept in `localStorage`.
-- Polls `GET /v1/me/player` every 5 seconds and interpolates the progress bar in between.
+- Polls `GET /v1/me/player` every 3 seconds (Spotify rate-limits over a rolling 30 s window)
+  and interpolates the progress bar in between.
 - Album art is drawn onto an offscreen canvas and turned into characters by brightness,
   colored with the original pixel colors (press `c` to switch to monochrome).
+- Synced lyrics come from [LRCLIB](https://lrclib.net), a free community lyrics database,
+  matched on title, artist, album and duration.
+- Shows album details (track number, release year, explicit), and the title, artists and
+  album link to their Spotify pages.
+- The small green bar next to NOW PLAYING is decorative: it only says playback is running.
+  Spotify no longer gives new apps any audio analysis data.
 
 ## Setup
 
@@ -33,8 +40,11 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Then open http://127.0.0.1:8000/.
 
-Demo modes (no login needed): `?demo`, `?demo=idle`, `?demo=login`, `?demo=setup`,
-`?demo=error`, `?demo=noart`, and `?demo&art=<image url>` to preview any cover.
+Demo modes (no login needed): `?demo` (placeholder lyrics), `?demo=lrclib` (a real song,
+fetching real lyrics), `?demo=idle`, `?demo=login`, `?demo=setup`, `?demo=error`,
+`?demo=noart`, and `?demo&art=<image url>` to preview any cover.
+
+The `classic` branch has the same features with the bordered layout, clock and bottom buttons.
 
 ## Keys
 

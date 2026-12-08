@@ -50,10 +50,21 @@ function normalize(j) {
       id: item.id,
       title: item.name,
       artists: episode ? [item.show?.name ?? 'podcast'] : (item.artists ?? []).map((a) => a.name),
+      artistUrls: episode
+        ? [item.show?.external_urls?.spotify ?? null]
+        : (item.artists ?? []).map((a) => a.external_urls?.spotify ?? null),
       album: episode ? (item.show?.publisher ?? '') : (item.album?.name ?? ''),
+      albumUrl: episode ? null : (item.album?.external_urls?.spotify ?? null),
       duration: item.duration_ms ?? 0,
       art: images?.[0]?.url ?? null,
       url: item.external_urls?.spotify ?? null,
+      kind: item.type,
+      explicit: !!item.explicit,
+      trackNumber: item.track_number ?? null,
+      discNumber: item.disc_number ?? null,
+      totalTracks: item.album?.total_tracks ?? null,
+      albumType: item.album?.album_type ?? null,
+      release: (episode ? item.release_date : item.album?.release_date) ?? null,
     },
   };
 }

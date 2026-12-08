@@ -30,6 +30,7 @@ body {
 a { color: inherit; text-decoration: none; }
 a.link { color: #f2f2f2; }
 a.btn  { color: #1ed760; }
+a.sub  { color: #c8c8c8; }
 a:hover,
 a:focus-visible { background: #1ed760; color: #0a0a0a; outline: none; }
 

@@ -1,5 +1,6 @@
 // Draws the whole page as a grid of characters and serializes it to HTML for one <pre>.
 import { asciiArt } from './ascii.js';
+import { getLyrics, currentIndex } from './lyrics.js';
 import { REDIRECT_URI } from './config.js';
 
 const TAU = Math.PI * 2;
@@ -220,19 +221,63 @@ function drawArt(scr, x, y, cols, rows, url, color, t) {
   if (res.status === 'loading' && rows > 6) scr.text(x + 2, y + rows - 2, 'loading art...', DIM);
 }
 
-function eqLines(w, t, playing) {
-  const rows = ['', '', ''];
-  for (let x = 0; x < w; x++) {
-    let level = 0;
-    if (playing) {
-      const v = Math.sin(x * 0.55 + t * 6.1) + Math.sin(x * 0.19 - t * 3.7) + Math.sin(x * 1.3 + t * 9.3) * 0.6;
-      level = Math.max(0, Math.min(3, Math.round((v + 2.6) / 1.75 + (hash(x + Math.floor(t * 8)) - 0.5))));
-    }
-    for (let r = 0; r < 3; r++) {
-      const fromBottom = 2 - r;
-      rows[r] += level > fromBottom ? (level === fromBottom + 1 ? ':' : '|') : r === 2 ? '.' : ' ';
-    }
+// Small one-line "something is playing" indicator. Decorative: not driven by the audio.
+function eqBar(n, t, playing) {
+  let s = '';
+  for (let x = 0; x < n; x++) {
+    if (!playing) { s += '.'; continue; }
+    const v = Math.sin(x * 1.7 + t * 7.3) + Math.sin(x * 0.9 - t * 4.1) + (hash(x * 13 + Math.floor(t * 6)) - 0.5);
+    s += v > 0.9 ? '|' : v > -0.3 ? ':' : '.';
   }
+  return s;
+}
+
+// "A, B, C" where each name links to its Spotify page, clipped to w columns.
+function linkedList(names, urls, w) {
+  const segs = [];
+  let used = 0;
+  names.forEach((name, i) => {
+    const sep = i ? ', ' : '';
+    const room = w - used - sep.length;
+    if (room < 4) return;
+    const text = clip(name, room);
+    if (sep) segs.push([sep, DIM]);
+    segs.push([text, urls?.[i] ? link(urls[i], 'sub') : null]);
+    used += sep.length + strWidth(text);
+  });
+  return segs;
+}
+
+function albumMeta(track) {
+  return [
+    track.trackNumber && track.totalTracks ? `track ${track.trackNumber}/${track.totalTracks}` : '',
+    track.discNumber > 1 ? `disc ${track.discNumber}` : '',
+    track.albumType && track.albumType !== 'album' ? track.albumType : '',
+    track.release ? track.release.slice(0, 4) : '',
+    track.explicit ? 'explicit' : '',
+  ].filter(Boolean).join(' . ');
+}
+
+// Always returns exactly n rows so the layout doesn't jump between tracks or states.
+function lyricLines(lyr, progress, w, n) {
+  const rows = [];
+  if (lyr.status === 'synced') {
+    const { lines } = lyr;
+    const i = currentIndex(lines, progress);
+    const start = Math.max(0, Math.min(i - (n >= 3 ? 1 : 0), lines.length - n));
+    for (let k = start; k < Math.min(lines.length, start + n); k++) {
+      const text = clip(lines[k].text, w - 2);
+      rows.push(k === i ? [['> ', ACC], [text, HI]] : [['  ', null], [text, DIM]]);
+    }
+  } else {
+    const msg = {
+      loading: 'loading lyrics...',
+      instrumental: '~ instrumental ~',
+      plain: 'no synced lyrics',
+    }[lyr.status] ?? 'no lyrics found';
+    rows.push([['  ', null], [msg, DIM]]);
+  }
+  while (rows.length < n) rows.push([]);
   return rows;
 }
 
@@ -296,7 +341,7 @@ function screenError(scr, box, t, error) {
 export const progressNow = (pb) =>
   pb.isPlaying ? Math.min(pb.track.duration, pb.progress + (Date.now() - pb.fetchedAt)) : pb.progress;
 
-function trackLines(pb, w, t, withEq) {
+function trackLines(pb, w, t, lyricRows) {
   const { track } = pb;
   const progress = progressNow(pb);
   const ratio = track.duration ? progress / track.duration : 0;
@@ -307,22 +352,23 @@ function trackLines(pb, w, t, withEq) {
   const titleStyle = track.url ? link(track.url) : HI;
 
   const lines = [
-    pb.isPlaying ? [['>> ', ACC], ['NOW PLAYING', ACC]] : [['|| ', DIM], ['PAUSED', DIM]],
+    pb.isPlaying
+      ? [['>> NOW PLAYING  ', ACC], [eqBar(8, t, true), ACC]]
+      : [['|| PAUSED  ', DIM], [eqBar(8, t, false), DIM]],
     [],
     ...wrap(track.title, w, 3).map((l) => [[l, titleStyle]]),
     [],
-    [['by    ', DIM], [clip(track.artists.join(', '), w - 6), null]],
+    [['by    ', DIM], ...linkedList(track.artists, track.artistUrls, w - 6)],
   ];
-  if (track.album) lines.push([['from  ', DIM], [clip(track.album, w - 6), null]]);
+  if (track.album) lines.push([['from  ', DIM], ...linkedList([track.album], [track.albumUrl], w - 6)]);
+  const meta = albumMeta(track);
+  if (meta) lines.push([['      ', null], [clip(meta, w - 6), DIM]]);
   lines.push(
     [],
     [['[', DIM], [bar, pb.isPlaying ? ACC : DIM], [']', DIM]],
     [[cur, HI], [' '.repeat(Math.max(1, w - cur.length - tot.length)), null], [tot, DIM]],
   );
-  if (withEq) {
-    lines.push([]);
-    for (const row of eqLines(w, t, pb.isPlaying)) lines.push([[row, pb.isPlaying ? ACC : DIM]]);
-  }
+  if (lyricRows) lines.push([], ...lyricLines(getLyrics(track), progress, w, lyricRows));
   if (pb.device?.name) {
     const extra = [pb.device.volume != null ? `vol ${pb.device.volume}%` : '', pb.shuffle ? 'shuffle' : '', pb.repeat !== 'off' ? `repeat ${pb.repeat}` : '']
       .filter(Boolean).join(' . ');
@@ -339,14 +385,13 @@ function screenPlaying(scr, box, t, pb, color) {
     const textW = Math.min(56, Math.max(30, Math.floor(box.w * 0.38)));
     const artRows = Math.max(4, Math.min(box.h, Math.floor((box.w - textW - gap) / aspect)));
     const artCols = Math.round(artRows * aspect);
-    const withEq = box.h >= 22;
-    const lines = trackLines(pb, textW, t, withEq);
+    const lines = trackLines(pb, textW, t, box.h >= 24 ? 4 : 2);
     const x0 = box.x + Math.max(0, Math.floor((box.w - artCols - gap - textW) / 2));
     drawArt(scr, x0, box.y + Math.floor((box.h - artRows) / 2), artCols, artRows, pb.track.art, color, t);
     drawLines(scr, x0 + artCols + gap, box.y + Math.max(0, Math.floor((box.h - lines.length) / 2)), textW, lines);
   } else {
     const textW = Math.min(box.w, 56);
-    let lines = trackLines(pb, textW, t, false);
+    const lines = trackLines(pb, textW, t, 2);
     let artRows = Math.min(box.h - lines.length - 1, Math.floor(box.w / aspect));
     if (artRows < 6) artRows = 0;
     const artCols = Math.min(box.w, Math.round(artRows * aspect));
@@ -364,9 +409,8 @@ export function render(state, t) {
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 3, w: W - 6, h: H - 5 };   // leaves a blank row under the header
+  const box = { x: 3, y: 2, w: W - 6, h: H - 3 };
 
-  scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
   // a failed poll while a track is showing: say so quietly on the bottom row
   if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
     scr.text(2, H - 1, clip(state.error, W - 4), ERR);
