@@ -356,7 +356,7 @@ function screenError(scr, box, t, error) {
 export const progressNow = (pb) =>
   pb.isPlaying ? Math.min(pb.track.duration, pb.progress + (Date.now() - pb.fetchedAt)) : pb.progress;
 
-// "1:58      [ pause ]  [ next ]      3:21": buttons centered between the times.
+// "1:58    [ prev ]  [ pause ]  [ next ]    3:21": buttons centered between the times.
 // Disallowed buttons are dim and not clickable.
 function timeLine(pb, w, cur, tot, canControl) {
   let buttons;
@@ -366,6 +366,8 @@ function timeLine(pb, w, cur, tot, canControl) {
     const d = pb.disallows ?? {};
     const toggleOff = pb.isPlaying ? d.pausing : d.resuming;
     buttons = [
+      ['[ prev ]', d.skipping_prev ? DIM : action('prev')],
+      ['  ', null],
       [pb.isPlaying ? '[ pause ]' : '[ play ]', toggleOff ? DIM : action('toggle')],
       ['  ', null],
       ['[ next ]', d.skipping_next ? DIM : action('next')],

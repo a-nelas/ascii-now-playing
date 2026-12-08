@@ -140,6 +140,11 @@ function skipNext() {
   command(null, spotify.next, () => demoControl('next'));
 }
 
+function skipPrev() {
+  if (state.playback?.disallows?.skipping_prev) return;
+  command(null, spotify.previous, () => demoControl('next'));
+}
+
 function seekTo(ms) {
   const pb = state.playback;
   if (!pb?.track || pb.disallows?.seeking) return;
@@ -156,6 +161,7 @@ function seekTo(ms) {
 const actions = {
   toggle: togglePlay,
   next: skipNext,
+  prev: skipPrev,
   // a clicked lyric line carries its own timestamp
   seekto: (e, el) => {
     const ms = Number(el?.dataset.ms);
@@ -210,6 +216,7 @@ document.addEventListener('keydown', (e) => {
   if (!playing || !state.canControl) return;
   if (e.key === ' ') { e.preventDefault(); togglePlay(); }
   if (e.key === 'n') skipNext();
+  if (e.key === 'p') skipPrev();
   if (e.key === 'ArrowLeft') seekTo(progressNow(state.playback) - 10_000);
   if (e.key === 'ArrowRight') seekTo(progressNow(state.playback) + 10_000);
 });
@@ -290,7 +297,7 @@ function demoPlayback() {
   const base = {
     status: 'playing',
     isPlaying: demoPausedAt == null,
-    disallows: DEMO === 'locked' ? { pausing: true, resuming: true, seeking: true, skipping_next: true } : {},
+    disallows: DEMO === 'locked' ? { pausing: true, resuming: true, seeking: true, skipping_next: true, skipping_prev: true } : {},
     fetchedAt: Date.now(),
     shuffle: true,
     repeat: 'off',
