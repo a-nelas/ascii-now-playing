@@ -264,10 +264,23 @@ function lyricLines(lyr, progress, w, n) {
   if (lyr.status === 'synced') {
     const { lines } = lyr;
     const i = currentIndex(lines, progress);
-    const start = Math.max(0, Math.min(i - (n >= 3 ? 1 : 0), lines.length - n));
-    for (let k = start; k < Math.min(lines.length, start + n); k++) {
-      const text = clip(lines[k].text, w - 2);
-      rows.push(k === i ? [['> ', ACC], [text, HI]] : [['  ', null], [text, DIM]]);
+    // context above the current line: whole lines (wrapped) that fit in a small row budget
+    let budget = n >= 7 ? 3 : n >= 4 ? 2 : n >= 3 ? 1 : 0;
+    const above = [];
+    for (let k = i - 1; k >= 0 && budget > 0; k--) {
+      const wrapped = wrap(lines[k].text, w - 2, 2);
+      if (wrapped.length > budget) break;
+      above.unshift(...wrapped.map((text) => [['  ', null], [text, DIM]]));
+      budget -= wrapped.length;
+    }
+    rows.push(...above);
+    // current and upcoming lines wrap instead of being cut off
+    for (let k = Math.max(0, i); k < lines.length && rows.length < n; k++) {
+      const current = k === i;
+      wrap(lines[k].text, w - 2, current ? 3 : 2).forEach((text, j) => {
+        if (rows.length >= n) return;
+        rows.push(current ? [[j ? '  ' : '> ', ACC], [text, HI]] : [['  ', null], [text, DIM]]);
+      });
     }
   } else {
     const msg = {
@@ -381,17 +394,21 @@ function screenPlaying(scr, box, t, pb, color) {
   const aspect = metrics.lh / metrics.cw;
   const sideBySide = box.w >= 76 && box.h >= 14;
   if (sideBySide) {
+    // art takes the full height; the text panel takes whatever width is left
     const gap = 4;
-    const textW = Math.min(56, Math.max(30, Math.floor(box.w * 0.38)));
-    const artRows = Math.max(4, Math.min(box.h, Math.floor((box.w - textW - gap) / aspect)));
+    const minText = 44;
+    const artRows = Math.max(4, Math.min(box.h, Math.floor((box.w - minText - gap) / aspect)));
     const artCols = Math.round(artRows * aspect);
-    const lines = trackLines(pb, textW, t, box.h >= 24 ? 4 : 2);
+    const textW = Math.min(100, box.w - artCols - gap);
+    // lyrics fill the rows the rest of the panel doesn't use
+    const lyricRows = Math.max(2, Math.min(12, box.h - trackLines(pb, textW, t, 0).length - 1));
+    const lines = trackLines(pb, textW, t, lyricRows);
     const x0 = box.x + Math.max(0, Math.floor((box.w - artCols - gap - textW) / 2));
     drawArt(scr, x0, box.y + Math.floor((box.h - artRows) / 2), artCols, artRows, pb.track.art, color, t);
     drawLines(scr, x0 + artCols + gap, box.y + Math.max(0, Math.floor((box.h - lines.length) / 2)), textW, lines);
   } else {
-    const textW = Math.min(box.w, 56);
-    const lines = trackLines(pb, textW, t, 2);
+    const textW = Math.min(box.w, 100);
+    const lines = trackLines(pb, textW, t, 3);
     let artRows = Math.min(box.h - lines.length - 1, Math.floor(box.w / aspect));
     if (artRows < 6) artRows = 0;
     const artCols = Math.min(box.w, Math.round(artRows * aspect));
