@@ -8,6 +8,8 @@ const DEMO = params.has('demo') ? params.get('demo') || 'playing' : null;
 // ?paper: e-paper mode (black on white, no grays or colors, slow redraws)
 const PAPER = params.has('paper') || localStorage.getItem('anp.paper') === 'on';
 if (PAPER) document.documentElement.classList.add('paper');
+// ?round: round screens; keep everything inside the circle
+const ROUND = params.has('round') || localStorage.getItem('anp.round') === 'on';
 
 const state = {
   mode: 'boot',           // boot | setup | login | idle | playing | error
@@ -15,6 +17,7 @@ const state = {
   error: null,
   color: !PAPER && localStorage.getItem('anp.color') !== 'mono',
   paper: PAPER,
+  round: ROUND,
   demo: !!DEMO,
   canControl: false,      // token has user-modify-playback-state (always true in demo)
 };
