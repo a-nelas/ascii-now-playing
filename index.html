@@ -35,6 +35,7 @@
   .viewport { position: relative; overflow: hidden; outline: 1px solid var(--line); }
   .viewport iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--bg); }
   .note { color: var(--dim); }
+  .card { outline: 1px dashed var(--acc); border-radius: 3.2mm; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -48,6 +49,8 @@
     <input type="number" id="ch" placeholder="h" min="150" max="4320">
     <label>or ratio</label>
     <input type="text" id="cratio" placeholder="21:9" style="width:7ch">
+    <label>size</label>
+    <input type="number" id="cin" placeholder="in" min="0.5" max="120" step="0.1">"
     <button id="add">[ add ]</button>
     <span class="note">ratio + width (or height) fills in the other side</span>
   </div>
@@ -90,7 +93,13 @@
       <option value="0.5">50%</option>
       <option value="0.25">25%</option>
       <option value="fit">fit</option>
+      <option value="inch">real inches</option>
     </select>
+    <span id="inchbox" hidden>
+      <label>your monitor</label>
+      <input type="number" id="monitor" min="5" max="120" step="0.1">"
+      <span class="note" id="ppi"></span>
+    </span>
     <button id="reload">[ reload all ]</button>
   </div>
 </header>
@@ -100,88 +109,90 @@
 
 <script>
 // Built-in screens, grouped. `look` changes how a preview is drawn ('grayN' = N flat gray levels),
-// `note` is shown under its caption. Screens that would look the same (same size, same look) share
+// `note` is shown under its caption. `in` is the screen's diagonal in inches (the diameter for a
+// round one), or [[inches, which screen], ...] when an entry stands for screens of several sizes;
+// "real inches" draws every screen at that size on this monitor. Screens that would look the same (same size, same look) share
 // one entry whose note lists them; `was` names the entries merged into it, so saved ticks carry over.
 const ESP32 = 'esp32 cannot run a browser: preview of the resolution only';
 const PRESETS = [
-  { group: 'phones / tablets', name: 'phone', w: 375, h: 812, on: true },
-  { group: 'phones / tablets', name: 'phone landscape', w: 812, h: 375 },
-  { group: 'phones / tablets', name: 'small phone', w: 320, h: 568 },
-  { group: 'phones / tablets', name: 'tablet', w: 768, h: 1024 },
-  { group: 'phones / tablets', name: 'tablet landscape', w: 1024, h: 768, on: true },
+  { group: 'phones / tablets', name: 'phone', w: 375, h: 812, in: 5.8, on: true },
+  { group: 'phones / tablets', name: 'phone landscape', w: 812, h: 375, in: 5.8 },
+  { group: 'phones / tablets', name: 'small phone', w: 320, h: 568, in: 4 },
+  { group: 'phones / tablets', name: 'tablet', w: 768, h: 1024, in: 9.7 },
+  { group: 'phones / tablets', name: 'tablet landscape', w: 1024, h: 768, in: 9.7, on: true },
 
-  { group: 'computers', name: 'laptop 1366', w: 1366, h: 768 },
-  { group: 'computers', name: 'laptop 1440', w: 1440, h: 900 },
-  { group: 'computers', name: '1080p', w: 1920, h: 1080, on: true, note: 'also: waveshare 5.5" hdmi amoled (rotated), waveshare 15.6" hdmi lcd, portable 13.3" oled monitors', was: ['ws 5.5" amoled landscape', 'oled portable 13.3"', 'ws 15.6" hdmi', 'ws 15.6" dsi'] },
-  { group: 'computers', name: '1440p', w: 2560, h: 1440 },
-  { group: 'computers', name: 'ultrawide 21:9', w: 2560, h: 1080, on: true },
-  { group: 'computers', name: 'super ultrawide 32:9', w: 3840, h: 1080 },
-  { group: 'computers', name: '4:3 monitor', w: 1600, h: 1200 },
-  { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920, note: 'also: waveshare 5.5" hdmi amoled, portrait', was: ['ws 5.5" amoled'] },
+  { group: 'computers', name: 'laptop 1366', w: 1366, h: 768, in: [[14, 'laptop'], [15.6, 'laptop']] },
+  { group: 'computers', name: 'laptop 1440', w: 1440, h: 900, in: 13.3 },
+  { group: 'computers', name: '1080p', w: 1920, h: 1080, in: [[24, 'monitor'], [15.6, 'ws hdmi lcd'], [13.3, 'portable oled'], [5.5, 'ws amoled']], on: true, note: 'also: waveshare 5.5" hdmi amoled (rotated), waveshare 15.6" hdmi lcd, portable 13.3" oled monitors', was: ['ws 5.5" amoled landscape', 'oled portable 13.3"', 'ws 15.6" hdmi', 'ws 15.6" dsi'] },
+  { group: 'computers', name: '1440p', w: 2560, h: 1440, in: 27 },
+  { group: 'computers', name: 'ultrawide 21:9', w: 2560, h: 1080, in: 29, on: true },
+  { group: 'computers', name: 'super ultrawide 32:9', w: 3840, h: 1080, in: 49 },
+  { group: 'computers', name: '4:3 monitor', w: 1600, h: 1200, in: 20.1 },
+  { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920, in: [[24, 'monitor'], [5.5, 'ws amoled']], note: 'also: waveshare 5.5" hdmi amoled, portrait', was: ['ws 5.5" amoled'] },
 
-  { group: 'small screens', name: '5" / 7" 800x480', w: 800, h: 480, on: true, note: 'the original raspberry pi touch display 7", pimoroni hyperpixel 4.0, most 5" hdmi / dsi panels, esp32-s3 4.3" rgb panels (esp32: resolution only)', was: ['pi 7"', '5" hdmi', 'hyperpixel 4.0', 's3 4.3"'] },
-  { group: 'small screens', name: '7" 1024x600', w: 1024, h: 600, note: 'waveshare 7" dsi touch (c), pi 5 ready; most 7" hdmi panels', was: ['pi 7" hd', 'ws 7" dsi'] },
+  { group: 'small screens', name: '5" / 7" 800x480', w: 800, h: 480, in: [[7, 'pi touch display'], [5, 'hdmi / dsi panels'], [4.3, 'esp32-s3'], [4, 'hyperpixel 4.0']], on: true, note: 'the original raspberry pi touch display 7", pimoroni hyperpixel 4.0, most 5" hdmi / dsi panels, esp32-s3 4.3" rgb panels (esp32: resolution only)', was: ['pi 7"', '5" hdmi', 'hyperpixel 4.0', 's3 4.3"'] },
+  { group: 'small screens', name: '7" 1024x600', w: 1024, h: 600, in: 7, note: 'waveshare 7" dsi touch (c), pi 5 ready; most 7" hdmi panels', was: ['pi 7" hd', 'ws 7" dsi'] },
   { group: 'small screens', name: 'square', w: 800, h: 800 },
-  { group: 'small screens', name: 'bar display', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar (rotated) and other 1920x480 bar panels', was: ['ws 8.8" bar landscape'] },
+  { group: 'small screens', name: 'bar display', w: 1920, h: 480, in: 8.8, note: 'waveshare 8.8" dsi bar (rotated) and other 1920x480 bar panels', was: ['ws 8.8" bar landscape'] },
 
-  { group: 'esp32', name: 'cyd 2.8"', w: 320, h: 240, note: `esp32-2432s028 "cheap yellow display". ${ESP32}` },
-  { group: 'esp32', name: '3.5"', w: 480, h: 320, note: `esp32 3.5" tft (e.g. esp32-3248s035). ${ESP32}` },
-  { group: 'esp32', name: 't-display', w: 240, h: 135, note: `lilygo t-display 1.14". ${ESP32}` },
-  { group: 'esp32', name: 't-display-s3', w: 320, h: 170, note: `lilygo t-display-s3 1.9". ${ESP32}` },
+  { group: 'esp32', name: 'cyd 2.8"', w: 320, h: 240, in: 2.8, note: `esp32-2432s028 "cheap yellow display". ${ESP32}` },
+  { group: 'esp32', name: '3.5"', w: 480, h: 320, in: 3.5, note: `esp32 3.5" tft (e.g. esp32-3248s035). ${ESP32}` },
+  { group: 'esp32', name: 't-display', w: 240, h: 135, in: 1.14, note: `lilygo t-display 1.14". ${ESP32}` },
+  { group: 'esp32', name: 't-display-s3', w: 320, h: 170, in: 1.9, note: `lilygo t-display-s3 1.9". ${ESP32}` },
 
-  { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, epaper: true, note: '2.13" black/white/red e-paper' },
-  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, epaper: true, look: 'gray8', note: '3.8" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6color / ws 5.65"', w: 600, h: 448, epaper: true, note: 'inkplate 6color 5.8" and waveshare 5.65" acep, 7-color e-paper', was: ['inkplate 6color', 'ws 5.65" 7-color'] },
-  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, epaper: true, look: 'gray8', note: '9.7" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, in: 2.13, epaper: true, note: '2.13" black/white/red e-paper' },
+  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, in: 3.8, epaper: true, look: 'gray8', note: '3.8" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, in: 5.2, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, in: 5.2, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, in: 6, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, in: 6, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6color / ws 5.65"', w: 600, h: 448, in: [[5.85, 'inkplate 6color'], [5.65, 'ws acep']], epaper: true, note: 'inkplate 6color 5.8" and waveshare 5.65" acep, 7-color e-paper', was: ['inkplate 6color', 'ws 5.65" 7-color'] },
+  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, in: 9.7, epaper: true, look: 'gray8', note: '9.7" e-paper, 8 grays' },
 
   // small spi panels (e-paper hat / driver hat)
-  { group: 'waveshare', name: 'ws 1.54"', w: 200, h: 200, epaper: true, look: 'gray2', note: '1.54" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.13" v4', w: 250, h: 122, epaper: true, look: 'gray2', note: '2.13" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.66"', w: 296, h: 152, epaper: true, look: 'gray2', note: '2.66" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.7"', w: 264, h: 176, epaper: true, look: 'gray4', note: '2.7" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 2.9"', w: 296, h: 128, epaper: true, look: 'gray4', note: '2.9" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 3.7"', w: 480, h: 280, epaper: true, look: 'gray4', note: '3.7" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 3.97"', w: 800, h: 480, epaper: true, look: 'gray4', note: '3.97" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 4.2"', w: 400, h: 300, epaper: true, look: 'gray4', note: '4.2" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, epaper: true, look: 'gray2', note: '5.83" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 1.54"', w: 200, h: 200, in: 1.54, epaper: true, look: 'gray2', note: '1.54" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.13" v4', w: 250, h: 122, in: 2.13, epaper: true, look: 'gray2', note: '2.13" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.66"', w: 296, h: 152, in: 2.66, epaper: true, look: 'gray2', note: '2.66" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.7"', w: 264, h: 176, in: 2.7, epaper: true, look: 'gray4', note: '2.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 2.9"', w: 296, h: 128, in: 2.9, epaper: true, look: 'gray4', note: '2.9" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.7"', w: 480, h: 280, in: 3.7, epaper: true, look: 'gray4', note: '3.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.97"', w: 800, h: 480, in: 3.97, epaper: true, look: 'gray4', note: '3.97" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 4.2"', w: 400, h: 300, in: 4.2, epaper: true, look: 'gray4', note: '4.2" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, in: 5.83, epaper: true, look: 'gray2', note: '5.83" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, in: 7.5, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, in: 7.5, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
   // color panels: shown in full color; the real panel has 4-7 fixed inks (the 5.65" acep is with the inkplate 6color)
-  { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, epaper: true, note: '7.3" e6, 6 fixed colors' },
-  { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, epaper: true, note: '13.3" e6, 6 fixed colors' },
+  { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, in: 7.3, epaper: true, note: '7.3" e6, 6 fixed colors' },
+  { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, in: 13.3, epaper: true, note: '13.3" e6, 6 fixed colors' },
   // it8951 parallel panels
-  { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, epaper: true, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 7.8" / 10.3"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '7.8" and 10.3" it8951 e-paper, 16 grays', was: ['ws 7.8"', 'ws 10.3"'] },
-  { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, epaper: true, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, epaper: true, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, in: 6, epaper: true, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 7.8" / 10.3"', w: 1872, h: 1404, in: [[7.8, '7.8"'], [10.3, '10.3"']], epaper: true, look: 'gray16', note: '7.8" and 10.3" it8951 e-paper, 16 grays', was: ['ws 7.8"', 'ws 10.3"'] },
+  { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, in: 9.7, epaper: true, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, in: 13.3, epaper: true, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
 
   // desktop screens for a raspberry pi 4 / 5 (hdmi, dsi or dpi): oled / amoled and touch
   // (the 5.5" amoled is under computers: 1080p and portrait monitor)
-  { group: 'pi oled', name: 'ws 5" amoled', w: 960, h: 544, note: 'waveshare 5" hdmi amoled, touch' },
-  { group: 'pi oled', name: 'ws 10.5" amoled', w: 2560, h: 1600, note: 'waveshare 10.5" hdmi amoled, touch' },
-  { group: 'pi oled', name: 'ssd1306 0.96"', w: 128, h: 64, look: 'gray2', note: 'spi/i2c oled module: not a desktop screen, resolution only' },
+  { group: 'pi oled', name: 'ws 5" amoled', w: 960, h: 544, in: 5, note: 'waveshare 5" hdmi amoled, touch' },
+  { group: 'pi oled', name: 'ws 10.5" amoled', w: 2560, h: 1600, in: 10.5, note: 'waveshare 10.5" hdmi amoled, touch' },
+  { group: 'pi oled', name: 'ssd1306 0.96"', w: 128, h: 64, in: 0.96, look: 'gray2', note: 'spi/i2c oled module: not a desktop screen, resolution only' },
 
-  { group: 'pi touch', name: 'pi touch 2 5" / 7"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5" and 7", portrait', was: ['pi touch 2 5"', 'pi touch 2 7"'] },
-  { group: 'pi touch', name: 'pi touch 2 5" / 7" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5" and 7", rotated; waveshare 10.1" qled (b), touch', was: ['pi touch 2 5" landscape', 'pi touch 2 7" landscape', 'ws 10.1" qled'] },
-  { group: 'pi touch', name: 'pi touch 2 10.1"', w: 1200, h: 1920, note: 'raspberry pi touch display 2, 10.1", portrait' },
-  { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, note: 'raspberry pi touch display 2, 10.1", rotated; waveshare 11ep-caplcd 11" hdmi, touch', was: ['ws 11" hdmi'] },
-  { group: 'pi touch', name: 'hyperpixel 4.0 square', w: 720, h: 720, note: 'pimoroni hyperpixel 4.0 square, dpi, touch' },
-  { group: 'pi touch', name: 'ws 3.5" / 4.3" dsi', w: 480, h: 800, note: 'waveshare 3.5" dsi lcd (h) and 4" / 4.3" dsi, touch', was: ['ws 3.5" dsi', 'ws 4.3" dsi'] },
-  { group: 'pi touch', name: 'ws 6.25" dsi', w: 720, h: 1560, note: 'waveshare 6.25" dsi lcd (b), touch' },
-  { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready (rotated: small screens, bar display)' },
-  { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, note: 'waveshare 8.9" 600x1600, touch, rotated' },
+  { group: 'pi touch', name: 'pi touch 2 5" / 7"', w: 720, h: 1280, in: [[5, '5"'], [7, '7"']], note: 'raspberry pi touch display 2, 5" and 7", portrait', was: ['pi touch 2 5"', 'pi touch 2 7"'] },
+  { group: 'pi touch', name: 'pi touch 2 5" / 7" landscape', w: 1280, h: 720, in: [[5, '5"'], [7, '7"'], [10.1, 'ws qled']], note: 'raspberry pi touch display 2, 5" and 7", rotated; waveshare 10.1" qled (b), touch', was: ['pi touch 2 5" landscape', 'pi touch 2 7" landscape', 'ws 10.1" qled'] },
+  { group: 'pi touch', name: 'pi touch 2 10.1"', w: 1200, h: 1920, in: 10.1, note: 'raspberry pi touch display 2, 10.1", portrait' },
+  { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, in: [[10.1, 'pi touch 2'], [11, 'ws 11ep-caplcd']], note: 'raspberry pi touch display 2, 10.1", rotated; waveshare 11ep-caplcd 11" hdmi, touch', was: ['ws 11" hdmi'] },
+  { group: 'pi touch', name: 'hyperpixel 4.0 square', w: 720, h: 720, in: 4, note: 'pimoroni hyperpixel 4.0 square, dpi, touch' },
+  { group: 'pi touch', name: 'ws 3.5" / 4.3" dsi', w: 480, h: 800, in: [[3.5, '3.5"'], [4, '4"'], [4.3, '4.3"']], note: 'waveshare 3.5" dsi lcd (h) and 4" / 4.3" dsi, touch', was: ['ws 3.5" dsi', 'ws 4.3" dsi'] },
+  { group: 'pi touch', name: 'ws 6.25" dsi', w: 720, h: 1560, in: 6.25, note: 'waveshare 6.25" dsi lcd (b), touch' },
+  { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, in: 8.8, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready (rotated: small screens, bar display)' },
+  { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, in: 8.9, note: 'waveshare 8.9" 600x1600, touch, rotated' },
 
   // round screens: the app gets ?round (everything kept inside the circle) and the preview is masked
-  { group: 'round', name: '2.1" round', w: 480, h: 480, round: true, note: `pimoroni hyperpixel 2.1 round (dpi, touch, pi); lilygo t-rgb 2.1", touch (esp32: resolution only)`, was: ['hyperpixel 2.1 round', 't-rgb 2.1" round'] },
-  { group: 'round', name: 'ws 3.4" round', w: 800, h: 800, round: true, note: 'waveshare 3.4" round, dsi (c) or hdmi, touch, pi 5 / 4' },
-  { group: 'round', name: 'ws 4" round', w: 720, h: 720, round: true, note: 'waveshare 4" round dsi (c), touch, pi 5 / 4' },
-  { group: 'round', name: 'ws 5" / 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 5" and 7" round hdmi, touch, pi', was: ['ws 5" round', 'ws 7" round'] },
-  { group: 'round', name: '1.28" round', w: 240, h: 240, round: true, note: `gc9a01 lcd: waveshare esp32-s3-lcd-1.28, m5stack dial, seeed round display for xiao. ${ESP32}` },
-  { group: 'round', name: '1.43" / 1.75" amoled round', w: 466, h: 466, round: true, note: `waveshare esp32-s3-touch-amoled-1.43 / 1.75, lilygo t-display-s3 amoled 1.43. ${ESP32}` },
+  { group: 'round', name: '2.1" round', w: 480, h: 480, in: 2.1, round: true, note: `pimoroni hyperpixel 2.1 round (dpi, touch, pi); lilygo t-rgb 2.1", touch (esp32: resolution only)`, was: ['hyperpixel 2.1 round', 't-rgb 2.1" round'] },
+  { group: 'round', name: 'ws 3.4" round', w: 800, h: 800, in: 3.4, round: true, note: 'waveshare 3.4" round, dsi (c) or hdmi, touch, pi 5 / 4' },
+  { group: 'round', name: 'ws 4" round', w: 720, h: 720, in: 4, round: true, note: 'waveshare 4" round dsi (c), touch, pi 5 / 4' },
+  { group: 'round', name: 'ws 5" / 7" round', w: 1080, h: 1080, in: [[5, '5"'], [7, '7"']], round: true, note: 'waveshare 5" and 7" round hdmi, touch, pi', was: ['ws 5" round', 'ws 7" round'] },
+  { group: 'round', name: '1.28" round', w: 240, h: 240, in: 1.28, round: true, note: `gc9a01 lcd: waveshare esp32-s3-lcd-1.28, m5stack dial, seeed round display for xiao. ${ESP32}` },
+  { group: 'round', name: '1.43" / 1.75" amoled round', w: 466, h: 466, in: [[1.43, '1.43"'], [1.75, '1.75"']], round: true, note: `waveshare esp32-s3-touch-amoled-1.43 / 1.75, lilygo t-display-s3 amoled 1.43. ${ESP32}` },
 ];
 
 // e-paper looks: drop color, then snap to N flat gray levels (gray2 is pure black/white)
@@ -209,6 +220,8 @@ let zoomPicked = !!saved.zoomPicked;
 if (zoomPicked && saved.zoom != null) $('zoom').value = saved.zoom;
 if (!$('zoom').value) $('zoom').value = '1';
 if (!$('paper').value) $('paper').value = 'auto';
+// the monitor's diagonal, to turn inches into css pixels (screen.width / height are css pixels)
+$('monitor').value = saved.monitor ?? 24;
 // a saved value that no longer exists (e.g. the old "./") would frame this page inside itself
 if (!$('src').value) $('src').selectedIndex = 0;
 
@@ -221,7 +234,7 @@ function ratio(w, h) {
 function save() {
   localStorage.setItem(KEY, JSON.stringify({
     custom, enabled: [...enabled],
-    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value, zoomPicked, paper: $('paper').value,
+    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value, zoomPicked, paper: $('paper').value, monitor: $('monitor').value,
   }));
 }
 
@@ -239,7 +252,7 @@ function renderPresets() {
     }
     const chip = document.createElement('label');
     chip.className = 'chip';
-    chip.title = `${s.w}x${s.h} (${ratio(s.w, s.h)})${s.note ? `\n${s.note}` : ''}`;
+    chip.title = `${s.w}x${s.h} (${ratio(s.w, s.h)})${sizes(s).length ? `, ${sizes(s).map(([d]) => `${d}"`).join(' / ')}` : ''}${s.note ? `\n${s.note}` : ''}`;
     chip.innerHTML = `<input type="checkbox"${enabled.has(id(s)) ? ' checked' : ''}> ${s.name}`;
     chip.querySelector('input').onchange = (e) => {
       e.target.checked ? enabled.add(id(s)) : enabled.delete(id(s));
@@ -269,17 +282,43 @@ function pageUrl() {
   return `${$('src').value}?${p.toString().replace('demo=&', 'demo&').replace(/demo=$/, 'demo')}`;
 }
 
+// [[inches, which screen], ...] for a preset ([] when it has no set size)
+function sizes(s) {
+  if (s.in == null) return [];
+  return Array.isArray(s.in) ? s.in : [[s.in, '']];
+}
+// css pixels per real inch on this monitor
+function ppi() {
+  const d = Number($('monitor').value);
+  return d > 0 ? Math.hypot(screen.width, screen.height) / d : 96;
+}
+
 function renderGrid() {
   const grid = $('grid');
   grid.innerHTML = '';
   const url = pageUrl();
+  const inch = $('zoom').value === 'inch';
+  $('inchbox').hidden = !inch;
+  $('ppi').textContent = `${screen.width}x${screen.height} css px: ${ppi().toFixed(1)} px per inch. check it with a bank card below`;
   const list = [...PRESETS, ...custom].filter((s) => enabled.has(id(s)));
-  for (const s of list) {
+  // "real inches": one frame per screen size, so an entry for a 5" and a 7" screen shows both
+  const frames = list.flatMap((s) => (inch && sizes(s).length ? sizes(s).map(([d, which]) => ({ s, d, which })) : [{ s }]));
+  if (inch && list.length) {
+    // a bank card is 85.6 x 54 mm (3.37 x 2.125 in) everywhere: if one held up to the screen matches, the sizes are right
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<figcaption><b>bank card</b> 85.6 x 54 mm</figcaption><div class="card" style="width:${3.37 * ppi()}px;height:${2.125 * ppi()}px">hold a card here.<br>bigger or smaller:<br>change "your monitor"</div>`;
+    grid.append(fig);
+  }
+  for (const { s, d, which } of frames) {
     // "fit": every screen gets about the same on-screen area, capped at real size
     const fit = Math.min(1, 520 / s.w, 420 / s.h, Math.sqrt((380 * 300) / (s.w * s.h)) * 1.4);
-    const k = $('zoom').value === 'fit' ? fit : Number($('zoom').value);
+    // "real inches": the diagonal (or a round screen's diameter) in inches, times this monitor's px per inch
+    const k = inch ? (d ? (d * ppi()) / (s.round ? s.w : Math.hypot(s.w, s.h)) : 1)
+      : $('zoom').value === 'fit' ? fit : Number($('zoom').value);
+    // "which" is skipped when it only repeats the size (an entry for a 5" and a 7" screen)
+    const size = d ? ` . ${d}"${which && which !== `${d}"` ? ` ${which}` : ''}` : inch ? ' . no set size: 100%' : '';
     const fig = document.createElement('figure');
-    fig.innerHTML = `<figcaption><b>${s.name}</b> ${s.w}x${s.h} . ${ratio(s.w, s.h)} . ${Math.round(k * 100)}%${s.note ? `<br><span class="note">${s.note}</span>` : ''}</figcaption>`;
+    fig.innerHTML = `<figcaption><b>${s.name}</b>${size} . ${s.w}x${s.h} . ${ratio(s.w, s.h)} . ${Math.round(k * 100)}%${s.note ? `<br><span class="note">${s.note}</span>` : ''}</figcaption>`;
     const vp = document.createElement('div');
     vp.className = 'viewport';
     vp.style.width = `${Math.round(s.w * k)}px`;
@@ -315,16 +354,20 @@ $('add').onclick = () => {
   const w = Math.round(Number($('cw').value)), h = Math.round(Number($('ch').value));
   if (!(w >= 200 && h >= 150 && w <= 7680 && h <= 4320)) { $('cw').focus(); return; }
   const s = { name: $('cname').value.trim() || `${w}x${h}`, w, h };
+  const d = Number($('cin').value);
+  if (d > 0) s.in = d;
   if (!custom.some((c) => id(c) === id(s))) custom.push(s);
   enabled.add(id(s));
-  $('cname').value = $('cw').value = $('ch').value = $('cratio').value = '';
+  $('cname').value = $('cw').value = $('ch').value = $('cratio').value = $('cin').value = '';
   save(); renderPresets(); renderGrid();
 };
-for (const k of ['cw', 'ch', 'cratio']) $(k).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add').click(); });
+for (const k of ['cw', 'ch', 'cratio', 'cin']) $(k).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add').click(); });
 
 $('art').onchange = () => { $('arturl').hidden = $('art').value !== 'custom'; save(); renderGrid(); };
 $('arturl').onchange = () => { save(); renderGrid(); };
 for (const k of ['mode', 'src', 'zoom', 'paper']) $(k).onchange = () => { if (k === 'zoom') zoomPicked = true; save(); renderGrid(); };
+$('monitor').oninput = () => { save(); renderGrid(); };
+window.addEventListener('resize', () => { if ($('zoom').value === 'inch') renderGrid(); });
 $('reload').onclick = renderGrid;
 $('arturl').hidden = $('art').value !== 'custom';
 
