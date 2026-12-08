@@ -77,6 +77,12 @@
       <option value="../">main (live only)</option>
       <option value="../classic/">classic (live only)</option>
     </select>
+    <label>e-paper mode</label>
+    <select id="paper">
+      <option value="auto">on e-paper screens</option>
+      <option value="off">off</option>
+      <option value="all">everywhere</option>
+    </select>
     <label>zoom</label>
     <select id="zoom">
       <option value="fit">fit</option>
@@ -126,37 +132,64 @@ const PRESETS = [
   { group: 'esp32', name: 't-display-s3', w: 320, h: 170, note: `lilygo t-display-s3 1.9". ${ESP32}` },
   { group: 'esp32', name: 's3 4.3"', w: 800, h: 480, note: `esp32-s3 4.3" rgb panel. ${ESP32}` },
 
-  { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, note: '2.13" black/white/red e-paper' },
-  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, look: 'gray8', note: '3.8" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, look: 'gray8', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, look: 'gray8', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, look: 'gray8', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, look: 'gray8', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6color', w: 600, h: 448, note: '5.8" 7-color e-paper' },
-  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, look: 'gray8', note: '9.7" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, epaper: true, note: '2.13" black/white/red e-paper' },
+  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, epaper: true, look: 'gray8', note: '3.8" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, epaper: true, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, epaper: true, look: 'gray8', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6color', w: 600, h: 448, epaper: true, note: '5.8" 7-color e-paper' },
+  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, epaper: true, look: 'gray8', note: '9.7" e-paper, 8 grays' },
 
   // small spi panels (e-paper hat / driver hat)
-  { group: 'waveshare', name: 'ws 1.54"', w: 200, h: 200, look: 'gray2', note: '1.54" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.13" v4', w: 250, h: 122, look: 'gray2', note: '2.13" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.66"', w: 296, h: 152, look: 'gray2', note: '2.66" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 2.7"', w: 264, h: 176, look: 'gray4', note: '2.7" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 2.9"', w: 296, h: 128, look: 'gray4', note: '2.9" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 3.7"', w: 480, h: 280, look: 'gray4', note: '3.7" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 3.97"', w: 800, h: 480, look: 'gray4', note: '3.97" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 4.2"', w: 400, h: 300, look: 'gray4', note: '4.2" e-paper, 4 grays' },
-  { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, look: 'gray2', note: '5.83" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, look: 'gray2', note: '7.5" e-paper, black/white' },
-  { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, look: 'gray2', note: '7.5" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 1.54"', w: 200, h: 200, epaper: true, look: 'gray2', note: '1.54" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.13" v4', w: 250, h: 122, epaper: true, look: 'gray2', note: '2.13" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.66"', w: 296, h: 152, epaper: true, look: 'gray2', note: '2.66" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.7"', w: 264, h: 176, epaper: true, look: 'gray4', note: '2.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 2.9"', w: 296, h: 128, epaper: true, look: 'gray4', note: '2.9" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.7"', w: 480, h: 280, epaper: true, look: 'gray4', note: '3.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.97"', w: 800, h: 480, epaper: true, look: 'gray4', note: '3.97" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 4.2"', w: 400, h: 300, epaper: true, look: 'gray4', note: '4.2" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, epaper: true, look: 'gray2', note: '5.83" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, epaper: true, look: 'gray2', note: '7.5" e-paper, black/white' },
   // color panels: shown in full color; the real panel has 4-7 fixed inks
-  { group: 'waveshare', name: 'ws 5.65" 7-color', w: 600, h: 448, note: '5.65" acep, 7 fixed colors' },
-  { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, note: '7.3" e6, 6 fixed colors' },
-  { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, note: '13.3" e6, 6 fixed colors' },
+  { group: 'waveshare', name: 'ws 5.65" 7-color', w: 600, h: 448, epaper: true, note: '5.65" acep, 7 fixed colors' },
+  { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, epaper: true, note: '7.3" e6, 6 fixed colors' },
+  { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, epaper: true, note: '13.3" e6, 6 fixed colors' },
   // it8951 parallel panels
-  { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 7.8"', w: 1872, h: 1404, look: 'gray16', note: '7.8" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 10.3"', w: 1872, h: 1404, look: 'gray16', note: '10.3" it8951 e-paper, 16 grays' },
-  { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, epaper: true, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 7.8"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '7.8" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, epaper: true, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 10.3"', w: 1872, h: 1404, epaper: true, look: 'gray16', note: '10.3" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, epaper: true, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
+
+  // desktop screens for a raspberry pi 4 / 5 (hdmi, dsi or dpi): oled / amoled and touch
+  { group: 'pi oled', name: 'ws 5.5" amoled', w: 1080, h: 1920, note: 'waveshare 5.5" hdmi amoled, touch, portrait' },
+  { group: 'pi oled', name: 'ws 5.5" amoled landscape', w: 1920, h: 1080, note: 'waveshare 5.5" hdmi amoled, touch, rotated' },
+  { group: 'pi oled', name: 'ws 5" amoled', w: 960, h: 544, note: 'waveshare 5" hdmi amoled, touch' },
+  { group: 'pi oled', name: 'ws 10.5" amoled', w: 2560, h: 1600, note: 'waveshare 10.5" hdmi amoled, touch' },
+  { group: 'pi oled', name: 'oled portable 13.3"', w: 1920, h: 1080, note: 'usb-c/hdmi portable oled monitor (many brands), often touch' },
+  { group: 'pi oled', name: 'ssd1306 0.96"', w: 128, h: 64, look: 'gray2', note: 'spi/i2c oled module: not a desktop screen, resolution only' },
+
+  { group: 'pi touch', name: 'pi touch 2 7"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 7", portrait' },
+  { group: 'pi touch', name: 'pi touch 2 7" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 7", rotated' },
+  { group: 'pi touch', name: 'pi touch 2 10.1"', w: 1200, h: 1920, note: 'raspberry pi touch display 2, 10.1", portrait' },
+  { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, note: 'raspberry pi touch display 2, 10.1", rotated' },
+  { group: 'pi touch', name: 'hyperpixel 4.0', w: 800, h: 480, note: 'pimoroni hyperpixel 4.0, dpi, touch' },
+  { group: 'pi touch', name: 'hyperpixel 4.0 square', w: 720, h: 720, note: 'pimoroni hyperpixel 4.0 square, dpi, touch' },
+  { group: 'pi touch', name: 'hyperpixel 2.1 round', w: 480, h: 480, round: true, note: 'pimoroni hyperpixel 2.1 round, dpi, touch' },
+  { group: 'pi touch', name: 'ws 3.5" dsi', w: 480, h: 800, note: 'waveshare 3.5" dsi lcd (h), touch' },
+  { group: 'pi touch', name: 'ws 4.3" dsi', w: 480, h: 800, note: 'waveshare 4/4.3" dsi, touch' },
+  { group: 'pi touch', name: 'ws 6.25" dsi', w: 720, h: 1560, note: 'waveshare 6.25" dsi lcd (b), touch' },
+  { group: 'pi touch', name: 'ws 7" dsi', w: 1024, h: 600, note: 'waveshare 7" dsi touch (c), pi 5 ready' },
+  { group: 'pi touch', name: 'ws 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 7" hdmi round, touch' },
+  { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready' },
+  { group: 'pi touch', name: 'ws 8.8" bar landscape', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar, touch, rotated' },
+  { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, note: 'waveshare 8.9" 600x1600, touch, rotated' },
+  { group: 'pi touch', name: 'ws 10.1" qled', w: 1280, h: 720, note: 'waveshare 10.1" qled (b), touch' },
+  { group: 'pi touch', name: 'ws 11" hdmi', w: 1920, h: 1200, note: 'waveshare 11" hdmi, touch' },
+  { group: 'pi touch', name: 'ws 15.6" dsi', w: 1920, h: 1080, note: 'waveshare 15.6" dsi lcd (b), touch' },
 ];
 
 // e-paper looks: drop color, then snap to N flat gray levels (gray2 is pure black/white)
@@ -175,7 +208,8 @@ const enabled = new Set(saved.enabled ?? [...PRESETS.filter((p) => p.on), ...cus
 // older saves keyed screens by size only ("800x480"); move them to name|size
 for (const s of [...PRESETS, ...custom]) if (enabled.delete(`${s.w}x${s.h}`)) enabled.add(id(s));
 const $ = (s) => document.getElementById(s);
-for (const k of ['mode', 'art', 'arturl', 'src', 'zoom']) if (saved[k] != null) $(k).value = saved[k];
+for (const k of ['mode', 'art', 'arturl', 'src', 'zoom', 'paper']) if (saved[k] != null) $(k).value = saved[k];
+if (!$('paper').value) $('paper').value = 'auto';
 // a saved value that no longer exists (e.g. the old "./") would frame this page inside itself
 if (!$('src').value) $('src').selectedIndex = 0;
 
@@ -188,7 +222,7 @@ function ratio(w, h) {
 function save() {
   localStorage.setItem(KEY, JSON.stringify({
     custom, enabled: [...enabled],
-    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value,
+    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value, paper: $('paper').value,
   }));
 }
 
@@ -251,12 +285,15 @@ function renderGrid() {
     vp.className = 'viewport';
     vp.style.width = `${Math.round(s.w * k)}px`;
     vp.style.height = `${Math.round(s.h * k)}px`;
+    if (s.round) vp.style.borderRadius = '50%';   // round panels hide the corners
     const frame = document.createElement('iframe');
     frame.width = s.w; frame.height = s.h;
     frame.style.transform = `scale(${k})`;
     if (s.look) frame.style.filter = `url(#${s.look})`;
     frame.loading = 'lazy';
-    frame.src = url;
+    // e-paper screens get the page's own ?paper mode unless it is switched off
+    const paper = $('paper').value === 'all' || ($('paper').value === 'auto' && s.epaper);
+    frame.src = paper ? url.replace('?', '?paper&') : url;
     vp.append(frame);
     fig.append(vp);
     grid.append(fig);
@@ -286,7 +323,7 @@ for (const k of ['cw', 'ch', 'cratio']) $(k).addEventListener('keydown', (e) => 
 
 $('art').onchange = () => { $('arturl').hidden = $('art').value !== 'custom'; save(); renderGrid(); };
 $('arturl').onchange = () => { save(); renderGrid(); };
-for (const k of ['mode', 'src', 'zoom']) $(k).onchange = () => { save(); renderGrid(); };
+for (const k of ['mode', 'src', 'zoom', 'paper']) $(k).onchange = () => { save(); renderGrid(); };
 $('reload').onclick = renderGrid;
 $('arturl').hidden = $('art').value !== 'custom';
 
