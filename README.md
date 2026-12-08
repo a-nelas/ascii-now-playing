@@ -58,7 +58,7 @@ Both URLs share one origin, so logging in on one also logs you in on the other.
 
 ## Playback controls
 
-`[ pause ]` / `[ play ]` and `[ next ]` sit on the time row under the progress bar.
+`[ prev ]`, `[ pause ]` / `[ play ]` and `[ next ]` sit on the time row under the progress bar.
 Clicking the progress bar seeks, and clicking a synced lyric line jumps to that line. These need Spotify Premium and the `user-modify-playback-state`
 permission; logins from before the controls existed show `[ enable controls ]`, which
 logs in again to grant it. Buttons Spotify currently disallows (ads, some radio) are dimmed.
@@ -67,6 +67,7 @@ logs in again to grant it. Buttons Spotify currently disallows (ads, some radio)
 
 - `space` pause / resume
 - `n` next track
+- `p` previous track
 - `←` / `→` seek 10 s back / forward
 - `c` toggles color / monochrome art
 - `r` refreshes now

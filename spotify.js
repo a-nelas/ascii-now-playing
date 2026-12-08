@@ -52,6 +52,7 @@ async function control(method, path) {
 export const pause = () => control('PUT', '/me/player/pause');
 export const resume = () => control('PUT', '/me/player/play');
 export const next = () => control('POST', '/me/player/next');
+export const previous = () => control('POST', '/me/player/previous');
 export const seek = (ms) => control('PUT', `/me/player/seek?position_ms=${Math.max(0, Math.round(ms))}`);
 
 function normalize(j) {
