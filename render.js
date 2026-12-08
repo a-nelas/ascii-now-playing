@@ -221,6 +221,32 @@ function drawArt(scr, x, y, cols, rows, url, color, t) {
   if (res.status === 'loading' && rows > 6) scr.text(x + 2, y + rows - 2, 'loading art...', DIM);
 }
 
+// Classic look: a box-drawing border, header top-left, clock top-right, buttons in the bottom edge.
+function frame(scr, footerLeft, footerRight) {
+  const { w, h } = scr;
+  for (let x = 1; x < w - 1; x++) { scr.put(x, 0, '-', DIM); scr.put(x, h - 1, '-', DIM); }
+  for (let y = 1; y < h - 1; y++) { scr.put(0, y, '|', DIM); scr.put(w - 1, y, '|', DIM); }
+  for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) scr.put(x, y, '+', DIM);
+
+  scr.segs(2, 0, [['[ ', DIM], ['ascii://', DIM], ['now-playing', ACC], [' ]', DIM]]);
+  const now = new Date();
+  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  if (w > 36) scr.segs(w - clock.length - 6, 0, [['[ ', DIM], [clock, HI], [' ]', DIM]]);
+
+  // footer items: [[label, style], ...] -> "[ label ]"
+  let x = 2;
+  for (const [label, s] of footerLeft) {
+    x = scr.segs(x, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]) + 1;
+  }
+  let rx = w - 2;
+  for (const [label, s] of [...footerRight].reverse()) {
+    const start = rx - strWidth(label) - 4;
+    if (start <= x) break;
+    scr.segs(start, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]);
+    rx = start - 1;
+  }
+}
+
 // Small one-line "something is playing" indicator. Decorative: not driven by the audio.
 function eqBar(n, t, playing) {
   let s = '';
@@ -313,6 +339,7 @@ function screenWithRecord(scr, box, t, spinning, lines) {
 function screenLogin(scr, box, t, error) {
   const lines = [
     [['n o w   p l a y i n g', HI]],
+    [['what am i listening to, in plain text', DIM]],
     [],
     [['[ LOGIN WITH SPOTIFY ]', action('login')]],
   ];
@@ -409,12 +436,17 @@ export function render(state, t) {
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 2, w: W - 6, h: H - 3 };
+  const box = { x: 3, y: 2, w: W - 6, h: H - 4 };
 
-  // a failed poll while a track is showing: say so quietly on the bottom row
-  if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
-    scr.text(2, H - 1, clip(state.error, W - 4), ERR);
-  }
+  const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
+  const footLeft = [];
+  const footRight = [];
+  if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
+  if (loggedIn) footLeft.push(['r: refresh', action('retry', 'link')]);
+  if (state.demo) footLeft.push(['demo mode', ACC]);
+  if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
+  if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
+  frame(scr, footLeft, footRight);
 
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
