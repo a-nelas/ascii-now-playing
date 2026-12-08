@@ -1,0 +1,407 @@
+// Draws the whole page as a grid of characters and serializes it to HTML for one <pre>.
+import { asciiArt } from './ascii.js';
+import { REDIRECT_URI } from './config.js';
+
+const TAU = Math.PI * 2;
+
+/* ---------- styles: cached so runs of identical style can be merged ---------- */
+
+const styles = new Map();
+function style(key, open, close) {
+  let s = styles.get(key);
+  if (!s) styles.set(key, (s = { key, open, close }));
+  return s;
+}
+const escText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cls = (c) => style(`c:${c}`, `<span class="${c}">`, '</span>');
+const rgb = (r, g, b) => {
+  const q = (v) => Math.min(255, (v & 0xf0) + 8).toString(16).padStart(2, '0');
+  const hex = `#${q(r)}${q(g)}${q(b)}`;
+  return style(hex, `<span style="color:${hex}">`, '</span>');
+};
+const action = (name, c = 'btn') => style(`a:${name}`, `<a href="#" data-action="${name}" class="${c}">`, '</a>');
+const link = (url, c = 'link') =>
+  style(`h:${c}:${url}`, `<a href="${escText(url)}" target="_blank" rel="noopener" class="${c}">`, '</a>');
+
+const DIM = cls('dim'), HI = cls('hi'), ACC = cls('acc'), ERR = cls('err');
+
+/* ---------- text width helpers (CJK / emoji take two cells) ---------- */
+
+const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
+const charWidth = (c) => (WIDE.test(c) ? 2 : 1);
+const strWidth = (s) => { let w = 0; for (const c of s) w += charWidth(c); return w; };
+const clean = (s) => String(s ?? '').normalize('NFC').replace(/[\u0000-\u001F\u007F̀-ͯ​-‏️]/g, '');
+
+function clip(s, w) {
+  s = clean(s);
+  if (strWidth(s) <= w) return s;
+  if (w <= 3) return '.'.repeat(Math.max(0, w));
+  let out = '', ow = 0;
+  for (const c of s) {
+    const cw = charWidth(c);
+    if (ow + cw > w - 3) break;
+    out += c; ow += cw;
+  }
+  return out + '...';
+}
+
+function wrap(s, w, maxLines) {
+  const words = clean(s).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (let word of words) {
+    while (strWidth(word) > w) {             // hard-break very long words
+      if (line) { lines.push(line); line = ''; }
+      let part = '', pw = 0, rest = '';
+      for (const c of word) {
+        if (rest || pw + charWidth(c) > w) rest += c;
+        else { part += c; pw += charWidth(c); }
+      }
+      lines.push(part);
+      word = rest;
+    }
+    if (!word) continue;
+    const next = line ? `${line} ${word}` : word;
+    if (strWidth(next) <= w) line = next;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    // the next word didn't fit, so joining the rest always overflows and clip() adds "..."
+    const kept = lines.slice(0, maxLines);
+    kept[maxLines - 1] = clip(`${kept[maxLines - 1]} ${lines.slice(maxLines).join(' ')}`, w);
+    return kept;
+  }
+  return lines.length ? lines : [''];
+}
+
+/* ---------- the character grid ---------- */
+
+class Screen {
+  constructor(w, h) {
+    this.w = w;
+    this.h = h;
+    this.chars = new Array(w * h).fill(' ');
+    this.styles = new Array(w * h).fill(null);
+  }
+  put(x, y, c, s = null) {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const i = y * this.w + x;
+    this.chars[i] = c;
+    this.styles[i] = s;
+  }
+  text(x, y, str, s = null) {
+    for (const c of str) {
+      const cw = charWidth(c);
+      if (x + cw > this.w) break;
+      this.put(x, y, c, s);
+      if (cw === 2) this.put(x + 1, y, '', s);  // second half of a wide char
+      x += cw;
+    }
+    return x;
+  }
+  // segments: [[text, style], ...]
+  segs(x, y, segments) {
+    for (const [t, s] of segments) x = this.text(x, y, t, s);
+    return x;
+  }
+  toHTML() {
+    let out = '';
+    for (let y = 0; y < this.h; y++) {
+      let cur = null;
+      for (let x = 0; x < this.w; x++) {
+        const i = y * this.w + x;
+        const s = this.styles[i];
+        if (s !== cur) {
+          if (cur) out += cur.close;
+          if (s) out += s.open;
+          cur = s;
+        }
+        const c = this.chars[i];
+        out += c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c;
+      }
+      if (cur) out += cur.close;
+      if (y < this.h - 1) out += '\n';
+    }
+    return out;
+  }
+}
+
+const segWidth = (segments) => segments.reduce((w, [t]) => w + strWidth(t), 0);
+
+// Draws a list of lines (each an array of segments) in a column, optionally centered.
+function drawLines(scr, x, y, w, lines, center = false) {
+  lines.forEach((segments, i) => {
+    const dx = center ? Math.max(0, Math.floor((w - segWidth(segments)) / 2)) : 0;
+    scr.segs(x + dx, y + i, segments);
+  });
+}
+
+/* ---------- metrics ---------- */
+
+let metrics = null;
+export function measure() {
+  const el = document.createElement('pre');
+  el.id = 'measure';
+  el.className = 'term';
+  el.textContent = Array(10).fill('M'.repeat(100)).join('\n');
+  document.body.appendChild(el);
+  const r = el.getBoundingClientRect();
+  el.remove();
+  metrics = { cw: r.width / 100, lh: r.height / 10 };
+  return metrics;
+}
+
+/* ---------- pieces ---------- */
+
+const fmtTime = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+};
+
+const hash = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+function frame(scr, footerLeft, footerRight) {
+  const { w, h } = scr;
+  for (let x = 1; x < w - 1; x++) { scr.put(x, 0, '-', DIM); scr.put(x, h - 1, '-', DIM); }
+  for (let y = 1; y < h - 1; y++) { scr.put(0, y, '|', DIM); scr.put(w - 1, y, '|', DIM); }
+  for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) scr.put(x, y, '+', DIM);
+
+  scr.segs(2, 0, [['[ ', DIM], ['ascii://', DIM], ['now-playing', ACC], [' ]', DIM]]);
+  const now = new Date();
+  const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  if (w > 36) scr.segs(w - clock.length - 6, 0, [['[ ', DIM], [clock, HI], [' ]', DIM]]);
+
+  // footer items: [[label, style], ...] -> "[ label ]"
+  let x = 2;
+  for (const [label, s] of footerLeft) {
+    x = scr.segs(x, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]) + 1;
+  }
+  let rx = w - 2;
+  for (const [label, s] of [...footerRight].reverse()) {
+    const start = rx - strWidth(label) - 4;
+    if (start <= x) break;
+    scr.segs(start, h - 1, [['[ ', DIM], [label, s], [' ]', DIM]]);
+    rx = start - 1;
+  }
+}
+
+// A spinning vinyl record. Grooves are noise keyed to the rotated angle, so they visibly turn.
+function drawRecord(scr, cx, cy, R, t, spinning) {
+  const aspect = metrics.lh / metrics.cw;   // how many columns one row is "worth"
+  const Rx = R * aspect;
+  const rot = spinning ? t * 2.2 : 0.4;
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -Math.ceil(Rx); dx <= Math.ceil(Rx); dx++) {
+      const nx = dx / Rx, ny = dy / R;
+      const d = Math.hypot(nx, ny);
+      if (d > 1) continue;
+      const theta = Math.atan2(ny, nx);
+      const rel = (((theta - rot) % TAU) + TAU) % TAU;
+      let ch, s;
+      if (d < 0.08) { ch = '.'; s = HI; }
+      else if (d < 0.34) {
+        ch = rel < 0.45 ? ' ' : d < 0.2 ? 'o' : '@';
+        s = ACC;
+      } else if (d > 0.95) { ch = 'o'; s = DIM; }
+      else {
+        const glare = Math.abs(Math.cos(theta + Math.PI / 4)) > 0.96;
+        const ring = Math.floor(d * 22);
+        const sector = Math.floor((rel / TAU) * 36);
+        const n = hash(ring * 97 + sector);
+        ch = glare ? (n > 0.4 ? ':' : '.') : n > 0.66 ? ':' : n > 0.2 ? '.' : ' ';
+        s = glare ? HI : DIM;
+      }
+      scr.put(cx + dx, cy + dy, ch, s);
+    }
+  }
+}
+
+function drawArt(scr, x, y, cols, rows, url, color, t) {
+  const res = url ? asciiArt(url, cols, rows) : { status: 'error' };
+  if (res.status === 'ok') {
+    res.cells.forEach((row, yy) => row.forEach(([ch, r, g, b], xx) => {
+      scr.put(x + xx, y + yy, ch, color ? rgb(r, g, b) : null);
+    }));
+    return;
+  }
+  // loading or failed: a box with a spinning record inside
+  for (let xx = 1; xx < cols - 1; xx++) { scr.put(x + xx, y, '-', DIM); scr.put(x + xx, y + rows - 1, '-', DIM); }
+  for (let yy = 1; yy < rows - 1; yy++) { scr.put(x, y + yy, '|', DIM); scr.put(x + cols - 1, y + yy, '|', DIM); }
+  for (const [px, py] of [[x, y], [x + cols - 1, y], [x, y + rows - 1], [x + cols - 1, y + rows - 1]]) scr.put(px, py, '+', DIM);
+  const R = Math.max(2, Math.floor((rows - 4) / 2));
+  drawRecord(scr, x + Math.floor(cols / 2), y + Math.floor(rows / 2), R, t, true);
+  if (res.status === 'loading' && rows > 6) scr.text(x + 2, y + rows - 2, 'loading art...', DIM);
+}
+
+function eqLines(w, t, playing) {
+  const rows = ['', '', ''];
+  for (let x = 0; x < w; x++) {
+    let level = 0;
+    if (playing) {
+      const v = Math.sin(x * 0.55 + t * 6.1) + Math.sin(x * 0.19 - t * 3.7) + Math.sin(x * 1.3 + t * 9.3) * 0.6;
+      level = Math.max(0, Math.min(3, Math.round((v + 2.6) / 1.75 + (hash(x + Math.floor(t * 8)) - 0.5))));
+    }
+    for (let r = 0; r < 3; r++) {
+      const fromBottom = 2 - r;
+      rows[r] += level > fromBottom ? (level === fromBottom + 1 ? ':' : '|') : r === 2 ? '.' : ' ';
+    }
+  }
+  return rows;
+}
+
+/* ---------- screens ---------- */
+
+function screenSetup(scr, box) {
+  const lines = [
+    [['SETUP NEEDED', ACC]],
+    [],
+    [['no spotify client id configured yet.', null]],
+    [],
+    [['1. ', DIM], ['open the spotify developer dashboard', link('https://developer.spotify.com/dashboard')]],
+    [['2. ', DIM], ['create an app, choose "Web API"', null]],
+    [['3. ', DIM], ['add this redirect uri:', null]],
+    [['   ', null], [clip(REDIRECT_URI, box.w - 3), HI]],
+    [['4. ', DIM], ['put the client id in config.js', null]],
+    [],
+    [['or try the ', DIM], ['[ demo ]', action('demo')]],
+  ];
+  const w = Math.min(box.w, 60);
+  drawLines(scr, box.x + Math.floor((box.w - w) / 2), box.y + Math.max(0, Math.floor((box.h - lines.length) / 2)), w, lines);
+}
+
+function screenWithRecord(scr, box, t, spinning, lines) {
+  const R = Math.max(0, Math.min(Math.floor((box.h - lines.length - 3) / 2), Math.floor(box.w / (metrics.lh / metrics.cw) / 2) - 1, 12));
+  const recordH = R >= 3 ? R * 2 + 1 : 0;
+  const total = recordH + (recordH ? 2 : 0) + lines.length;
+  const y0 = box.y + Math.max(0, Math.floor((box.h - total) / 2));
+  if (recordH) drawRecord(scr, box.x + Math.floor(box.w / 2), y0 + R, R, t, spinning);
+  drawLines(scr, box.x, y0 + recordH + (recordH ? 2 : 0), box.w, lines, true);
+}
+
+function screenLogin(scr, box, t, error) {
+  const lines = [
+    [['n o w   p l a y i n g', HI]],
+    [['what am i listening to, in plain text', DIM]],
+    [],
+    [['[ LOGIN WITH SPOTIFY ]', action('login')]],
+  ];
+  if (error) lines.push([], [[clip(error, box.w), ERR]]);
+  screenWithRecord(scr, box, t, true, lines);
+}
+
+function screenIdle(scr, box, t, pb) {
+  const lines = [
+    [[pb?.kind === 'ad' ? 'an ad is playing' : 'nothing playing', HI]],
+    [['press play on spotify, this page checks every few seconds', DIM]],
+  ];
+  if (pb?.device?.name) lines.push([], [['device: ', DIM], [clip(pb.device.name, box.w - 8), null]]);
+  screenWithRecord(scr, box, t, false, lines);
+}
+
+function screenError(scr, box, t, error) {
+  screenWithRecord(scr, box, t, false, [
+    [['something went wrong', ERR]],
+    [[clip(error || 'unknown error', box.w), DIM]],
+    [],
+    [['[ retry ]', action('retry')], ['   ', null], ['[ logout ]', action('logout')]],
+  ]);
+}
+
+export const progressNow = (pb) =>
+  pb.isPlaying ? Math.min(pb.track.duration, pb.progress + (Date.now() - pb.fetchedAt)) : pb.progress;
+
+function trackLines(pb, w, t, withEq) {
+  const { track } = pb;
+  const progress = progressNow(pb);
+  const ratio = track.duration ? progress / track.duration : 0;
+  const inner = Math.max(1, w - 2);
+  const filled = Math.min(inner - 1, Math.floor(ratio * inner));
+  const bar = '='.repeat(filled) + '>' + '-'.repeat(Math.max(0, inner - filled - 1));
+  const cur = fmtTime(progress), tot = fmtTime(track.duration);
+  const titleStyle = track.url ? link(track.url) : HI;
+
+  const lines = [
+    pb.isPlaying ? [['>> ', ACC], ['NOW PLAYING', ACC]] : [['|| ', DIM], ['PAUSED', DIM]],
+    [],
+    ...wrap(track.title, w, 3).map((l) => [[l, titleStyle]]),
+    [],
+    [['by    ', DIM], [clip(track.artists.join(', '), w - 6), null]],
+  ];
+  if (track.album) lines.push([['from  ', DIM], [clip(track.album, w - 6), null]]);
+  lines.push(
+    [],
+    [['[', DIM], [bar, pb.isPlaying ? ACC : DIM], [']', DIM]],
+    [[cur, HI], [' '.repeat(Math.max(1, w - cur.length - tot.length)), null], [tot, DIM]],
+  );
+  if (withEq) {
+    lines.push([]);
+    for (const row of eqLines(w, t, pb.isPlaying)) lines.push([[row, pb.isPlaying ? ACC : DIM]]);
+  }
+  if (pb.device?.name) {
+    const extra = [pb.device.volume != null ? `vol ${pb.device.volume}%` : '', pb.shuffle ? 'shuffle' : '', pb.repeat !== 'off' ? `repeat ${pb.repeat}` : '']
+      .filter(Boolean).join(' . ');
+    lines.push([], [['on    ', DIM], [clip(pb.device.name + (extra ? ` . ${extra}` : ''), w - 6), DIM]]);
+  }
+  return lines;
+}
+
+function screenPlaying(scr, box, t, pb, color) {
+  const aspect = metrics.lh / metrics.cw;
+  const sideBySide = box.w >= 76 && box.h >= 14;
+  if (sideBySide) {
+    const gap = 4;
+    const textW = Math.min(56, Math.max(30, Math.floor(box.w * 0.38)));
+    const artRows = Math.max(4, Math.min(box.h, Math.floor((box.w - textW - gap) / aspect)));
+    const artCols = Math.round(artRows * aspect);
+    const withEq = box.h >= 22;
+    const lines = trackLines(pb, textW, t, withEq);
+    const x0 = box.x + Math.max(0, Math.floor((box.w - artCols - gap - textW) / 2));
+    drawArt(scr, x0, box.y + Math.floor((box.h - artRows) / 2), artCols, artRows, pb.track.art, color, t);
+    drawLines(scr, x0 + artCols + gap, box.y + Math.max(0, Math.floor((box.h - lines.length) / 2)), textW, lines);
+  } else {
+    const textW = Math.min(box.w, 56);
+    let lines = trackLines(pb, textW, t, false);
+    let artRows = Math.min(box.h - lines.length - 1, Math.floor(box.w / aspect));
+    if (artRows < 6) artRows = 0;
+    const artCols = Math.min(box.w, Math.round(artRows * aspect));
+    const total = (artRows ? artRows + 1 : 0) + lines.length;
+    const y0 = box.y + Math.max(0, Math.floor((box.h - total) / 2));
+    if (artRows) drawArt(scr, box.x + Math.floor((box.w - artCols) / 2), y0, artCols, artRows, pb.track.art, color, t);
+    drawLines(scr, box.x + Math.floor((box.w - textW) / 2), y0 + (artRows ? artRows + 1 : 0), textW, lines);
+  }
+}
+
+/* ---------- entry ---------- */
+
+export function render(state, t) {
+  if (!metrics) measure();
+  const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
+  const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
+  const scr = new Screen(W, H);
+  const box = { x: 3, y: 2, w: W - 6, h: H - 4 };
+
+  const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
+  const footLeft = [];
+  const footRight = [];
+  if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
+  if (loggedIn) footLeft.push(['r: refresh', action('retry', 'link')]);
+  if (state.demo) footLeft.push(['demo mode', ACC]);
+  if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
+  if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
+  frame(scr, footLeft, footRight);
+
+  switch (state.mode) {
+    case 'setup': screenSetup(scr, box); break;
+    case 'login': screenLogin(scr, box, t, state.error); break;
+    case 'idle': screenIdle(scr, box, t, state.playback); break;
+    case 'error': screenError(scr, box, t, state.error); break;
+    case 'playing': screenPlaying(scr, box, t, state.playback, state.color); break;
+    default: screenWithRecord(scr, box, t, true, [[['loading...', DIM]]]);
+  }
+  return scr.toHTML();
+}
