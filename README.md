@@ -74,6 +74,14 @@ logs in again to grant it. Buttons Spotify currently disallows (ads, some radio)
 - `c` toggles color / monochrome art
 - `r` refreshes now
 
+## E-paper mode
+
+Add `?paper` to the URL (or set `localStorage['anp.paper'] = 'on'`) for black ink on a white
+page: no grays or colors, emphasis by bold text, the cover drawn as dark-on-light ASCII, and at
+most one redraw per second. It suits e-paper panels (Inkplate, Waveshare) and other mono or
+low-gray displays. Most Pi e-paper HATs are not normal monitors, so a browser can't draw to them
+directly; they need a script that screenshots the page and pushes the image to the panel.
+
 ## Videos and Canvas (not supported)
 
 While a music video or visualizer plays, the page shows its still thumbnail at its real
