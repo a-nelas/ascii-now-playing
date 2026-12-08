@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- a vinyl record with the page's green label -->
+  <rect width="64" height="64" rx="14" fill="#0a0a0a"/>
+  <circle cx="32" cy="32" r="26" fill="#161616" stroke="#3a3a3a" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#2c2c2c" stroke-width="1.2"/>
+  <circle cx="32" cy="32" r="16.5" fill="none" stroke="#2c2c2c" stroke-width="1.2"/>
+  <path d="M14 24 A20 20 0 0 1 24 13" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="10" fill="#1ed760"/>
+  <circle cx="32" cy="32" r="2.2" fill="#0a0a0a"/>
+</svg>
