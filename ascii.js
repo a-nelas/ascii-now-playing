@@ -32,8 +32,9 @@ export function imageAspect(url) {
   return status === 'ok' && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
 }
 
-export function asciiArt(url, cols, rows) {
-  const key = `${url}|${cols}x${rows}`;
+// invert: dense characters for dark pixels, for dark ink on a light background (e-paper mode)
+export function asciiArt(url, cols, rows, invert = false) {
+  const key = `${url}|${cols}x${rows}|${invert ? 'i' : ''}`;
   const cached = art.get(key);
   if (cached) return cached;
 
@@ -54,7 +55,8 @@ export function asciiArt(url, cols, rows) {
       for (let x = 0; x < cols; x++) {
         const i = (y * cols + x) * 4;
         const r = data[i], g = data[i + 1], b = data[i + 2];
-        const lum = Math.pow((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, 0.9);
+        let lum = Math.pow((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, 0.9);
+        if (invert) lum = 1 - lum;
         const ch = RAMP[Math.min(RAMP.length - 1, Math.round(lum * (RAMP.length - 1)))];
         row.push([ch, r, g, b]);
       }

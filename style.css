@@ -62,3 +62,27 @@ a.lyr:focus-visible { background: none; color: #1ed760; }
   left: -9999px;
   top: 0;
 }
+
+/* ---------- e-paper mode (?paper): black ink on white, no grays, emphasis by weight ---------- */
+html.paper,
+html.paper body { background: #fff; color: #000; }
+html.paper .hi,
+html.paper .dim,
+html.paper .acc,
+html.paper .err,
+html.paper a.link,
+html.paper a.btn,
+html.paper a.sub,
+html.paper a.seek.acc,
+html.paper a.seek.dim,
+html.paper #screen span[style] { color: #000 !important; }
+html.paper .hi,
+html.paper .acc,
+html.paper .err,
+html.paper a.btn { font-weight: 700; }
+html.paper a:hover,
+html.paper a:focus-visible { background: #000; color: #fff !important; }
+html.paper a.lyr { color: #000; }
+html.paper a.lyr.cur { font-weight: 700; }
+html.paper a.lyr:hover,
+html.paper a.lyr:focus-visible { background: none; color: #000 !important; text-decoration: underline; }
