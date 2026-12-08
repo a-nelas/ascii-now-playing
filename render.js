@@ -168,26 +168,6 @@ const hash = (n) => {
   return x - Math.floor(x);
 };
 
-// No border: just the name top-left and the footer items along the bottom row.
-function chrome(scr, footerLeft, footerRight) {
-  const { w, h } = scr;
-  const y = h - 2;
-  scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
-
-  // footer items: [[label, style], ...] -> "[ label ]"
-  let x = 2;
-  for (const [label, s] of footerLeft) {
-    x = scr.segs(x, y, [['[ ', DIM], [label, s], [' ]', DIM]]) + 1;
-  }
-  let rx = w - 2;
-  for (const [label, s] of [...footerRight].reverse()) {
-    const start = rx - strWidth(label) - 4;
-    if (start <= x) break;
-    scr.segs(start, y, [['[ ', DIM], [label, s], [' ]', DIM]]);
-    rx = start - 1;
-  }
-}
-
 // A spinning vinyl record. Grooves are noise keyed to the rotated angle, so they visibly turn.
 function drawRecord(scr, cx, cy, R, t, spinning) {
   const aspect = metrics.lh / metrics.cw;   // how many columns one row is "worth"
@@ -384,17 +364,13 @@ export function render(state, t) {
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 3, w: W - 6, h: H - 6 };   // leaves a blank row under the header and above the footer
+  const box = { x: 3, y: 3, w: W - 6, h: H - 5 };   // leaves a blank row under the header
 
-  const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
-  const footLeft = [];
-  const footRight = [];
-  if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
-  if (loggedIn) footLeft.push(['r: refresh', action('retry', 'link')]);
-  if (state.demo) footLeft.push(['demo mode', ACC]);
-  if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
-  if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
-  chrome(scr, footLeft, footRight);
+  scr.segs(2, 1, [['ascii://', DIM], ['now-playing', ACC]]);
+  // a failed poll while a track is showing: say so quietly on the bottom row
+  if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
+    scr.text(2, H - 1, clip(state.error, W - 4), ERR);
+  }
 
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
