@@ -8,9 +8,18 @@ function trim(map, max) {
   while (map.size > max) map.delete(map.keys().next().value);
 }
 
+// Video items carry suffixes like "- Visualizer" or "(Official Music Video)".
+const VIDEO = String.raw`(official\s+)?(music\s+|lyrics?\s+|performance\s+|audio\s+)?(video|visuali[sz]er|mv)|official\s+audio`;
+const VIDEO_DASH = new RegExp(String.raw`\s+-\s+(${VIDEO})\s*$`, 'i');
+const VIDEO_PAREN = new RegExp(String.raw`\s*[([](${VIDEO})[)\]]`, 'gi');
+
+// "Song - Visualizer" / "Album (Visualizer)" -> "Song" / "Album"
+const cleanVideo = (t) => (t ?? '').replace(VIDEO_PAREN, '').replace(VIDEO_DASH, '').trim();
+
 // "Song - Remastered 2011" / "Song (feat. X)" -> "Song", for the fuzzy search fallback
 const cleanTitle = (t) =>
-  t.replace(/\s+-\s+.*\b(remaster(ed)?|version|edit|mix|live|mono|stereo|demo)\b.*$/i, '')
+  cleanVideo(t)
+    .replace(/\s+-\s+.*\b(remaster(ed)?|version|edit|mix|live|mono|stereo|demo)\b.*$/i, '')
     .replace(/\s*[([](feat|ft|with)\.?\s[^)\]]*[)\]]/gi, '')
     .trim();
 
@@ -43,9 +52,9 @@ async function load(track) {
   const duration = Math.round(track.duration / 1000);
   const artist = track.artists[0] ?? '';
   const exact = await fetch(`${API}/get?${new URLSearchParams({
-    track_name: track.title,
+    track_name: cleanVideo(track.title),
     artist_name: artist,
-    album_name: track.album,
+    album_name: cleanVideo(track.album),
     duration,
   })}`);
   let fallback = null;

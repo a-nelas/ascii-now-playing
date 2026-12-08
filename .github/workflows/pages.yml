@@ -1,0 +1,46 @@
+# Publishes both variants to one GitHub Pages site:
+#   main    -> https://a-nelas.github.io/ascii-now-playing/
+#   classic -> https://a-nelas.github.io/ascii-now-playing/classic/
+# A push to either branch rebuilds the whole site from both branch tips.
+name: pages
+
+on:
+  push:
+    branches: [main, classic]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: classic
+          path: classic
+      - name: Assemble site
+        run: |
+          mkdir -p _site/classic
+          rsync -a --exclude .git --exclude .github main/ _site/
+          rsync -a --exclude .git --exclude .github classic/ _site/classic/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
