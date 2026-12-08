@@ -12,7 +12,7 @@
     margin: 0; background: var(--bg); color: var(--fg);
     font: 13px/1.4 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
   }
-  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 14px; }
+  header { background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 14px; }
   h1 { margin: 0 0 8px; font-size: 13px; color: var(--acc); font-weight: normal; }
   .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
   label { color: var(--dim); }
@@ -30,6 +30,7 @@
   main { display: flex; flex-wrap: wrap; gap: 18px; padding: 14px; align-items: flex-start; }
   figure { margin: 0; }
   figcaption { color: var(--dim); margin-bottom: 4px; white-space: nowrap; }
+  .group { display: inline-block; width: 17ch; white-space: nowrap; }
   figcaption b { color: var(--hi); font-weight: normal; }
   .viewport { position: relative; overflow: hidden; outline: 1px solid var(--line); }
   .viewport iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--bg); }
@@ -39,7 +40,7 @@
 <body>
 <header>
   <h1>ascii://sizes <span class="note">: the page at many screen sizes, side by side</span></h1>
-  <div class="row" id="presets"></div>
+  <div id="presets"></div>
   <div class="row">
     <label>custom</label>
     <input type="text" id="cname" placeholder="name (optional)" style="width:16ch">
@@ -88,39 +89,74 @@
   </div>
 </header>
 <main id="grid"></main>
+<!-- e-paper look: grayscale, then 8 flat gray levels -->
+<svg width="0" height="0" style="position:absolute">
+  <filter id="eink8" color-interpolation-filters="sRGB">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer>
+      <feFuncR type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
+      <feFuncG type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
+      <feFuncB type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
 
 <script>
-// Built-in screens: phones, tablets, laptops, desktops, odd ratios and small Pi displays.
+// Built-in screens, grouped. `look` changes how a preview is drawn ('eink' = 8 gray levels),
+// `note` is shown under its caption.
+const ESP32 = 'esp32 cannot run a browser: preview of the resolution only';
 const PRESETS = [
-  { name: 'phone', w: 375, h: 812, on: true },
-  { name: 'phone landscape', w: 812, h: 375 },
-  { name: 'small phone', w: 320, h: 568 },
-  { name: 'tablet', w: 768, h: 1024 },
-  { name: 'tablet landscape', w: 1024, h: 768, on: true },
-  { name: 'pi 7"', w: 800, h: 480, on: true },
-  { name: 'pi 7" hd', w: 1024, h: 600 },
-  { name: 'laptop 1366', w: 1366, h: 768 },
-  { name: 'laptop 1440', w: 1440, h: 900 },
-  { name: '1080p', w: 1920, h: 1080, on: true },
-  { name: '1440p', w: 2560, h: 1440 },
-  { name: 'ultrawide 21:9', w: 2560, h: 1080, on: true },
-  { name: 'super ultrawide 32:9', w: 3840, h: 1080 },
-  { name: '4:3 monitor', w: 1600, h: 1200 },
-  { name: 'square', w: 800, h: 800 },
-  { name: 'portrait monitor', w: 1080, h: 1920 },
-  { name: 'bar display', w: 1920, h: 480 },
+  { group: 'phones / tablets', name: 'phone', w: 375, h: 812, on: true },
+  { group: 'phones / tablets', name: 'phone landscape', w: 812, h: 375 },
+  { group: 'phones / tablets', name: 'small phone', w: 320, h: 568 },
+  { group: 'phones / tablets', name: 'tablet', w: 768, h: 1024 },
+  { group: 'phones / tablets', name: 'tablet landscape', w: 1024, h: 768, on: true },
+
+  { group: 'computers', name: 'laptop 1366', w: 1366, h: 768 },
+  { group: 'computers', name: 'laptop 1440', w: 1440, h: 900 },
+  { group: 'computers', name: '1080p', w: 1920, h: 1080, on: true },
+  { group: 'computers', name: '1440p', w: 2560, h: 1440 },
+  { group: 'computers', name: 'ultrawide 21:9', w: 2560, h: 1080, on: true },
+  { group: 'computers', name: 'super ultrawide 32:9', w: 3840, h: 1080 },
+  { group: 'computers', name: '4:3 monitor', w: 1600, h: 1200 },
+  { group: 'computers', name: 'portrait monitor', w: 1080, h: 1920 },
+
+  { group: 'small screens', name: 'pi touch 2 5"', w: 720, h: 1280, note: 'raspberry pi touch display 2, 5", portrait' },
+  { group: 'small screens', name: 'pi touch 2 5" landscape', w: 1280, h: 720, note: 'raspberry pi touch display 2, 5", rotated' },
+  { group: 'small screens', name: '5" hdmi', w: 800, h: 480, note: 'typical 5" hdmi/dsi panel' },
+  { group: 'small screens', name: 'pi 7"', w: 800, h: 480, on: true },
+  { group: 'small screens', name: 'pi 7" hd', w: 1024, h: 600 },
+  { group: 'small screens', name: 'square', w: 800, h: 800 },
+  { group: 'small screens', name: 'bar display', w: 1920, h: 480 },
+
+  { group: 'esp32', name: 'cyd 2.8"', w: 320, h: 240, note: `esp32-2432s028 "cheap yellow display". ${ESP32}` },
+  { group: 'esp32', name: '3.5"', w: 480, h: 320, note: `esp32 3.5" tft (e.g. esp32-3248s035). ${ESP32}` },
+  { group: 'esp32', name: 't-display', w: 240, h: 135, note: `lilygo t-display 1.14". ${ESP32}` },
+  { group: 'esp32', name: 't-display-s3', w: 320, h: 170, note: `lilygo t-display-s3 1.9". ${ESP32}` },
+  { group: 'esp32', name: 's3 4.3"', w: 800, h: 480, note: `esp32-s3 4.3" rgb panel. ${ESP32}` },
+
+  { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, note: '2.13" black/white/red e-paper' },
+  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, look: 'eink', note: '3.8" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, look: 'eink', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, look: 'eink', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, look: 'eink', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, look: 'eink', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6color', w: 600, h: 448, note: '5.8" 7-color e-paper' },
+  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, look: 'eink', note: '9.7" e-paper, 8 grays' },
 ];
 
 const KEY = 'anp.sizes';
 const saved = JSON.parse(localStorage.getItem(KEY) || 'null') ?? {};
 const custom = saved.custom ?? [];
 const enabled = new Set(saved.enabled ?? [...PRESETS.filter((p) => p.on), ...custom].map(id));
+// older saves keyed screens by size only ("800x480"); move them to name|size
+for (const s of [...PRESETS, ...custom]) if (enabled.delete(`${s.w}x${s.h}`)) enabled.add(id(s));
 const $ = (s) => document.getElementById(s);
 for (const k of ['mode', 'art', 'arturl', 'src', 'zoom']) if (saved[k] != null) $(k).value = saved[k];
 // a saved value that no longer exists (e.g. the old "./") would frame this page inside itself
 if (!$('src').value) $('src').selectedIndex = 0;
 
-function id(s) { return `${s.w}x${s.h}`; }
+function id(s) { return `${s.name}|${s.w}x${s.h}`; }
 function ratio(w, h) {
   const g = (a, b) => (b ? g(b, a % b) : a);
   const d = g(w, h);
@@ -135,11 +171,19 @@ function save() {
 
 function renderPresets() {
   const box = $('presets');
-  box.innerHTML = '<label>screens</label>';
-  for (const s of [...PRESETS, ...custom.map((c) => ({ ...c, custom: true }))]) {
+  box.innerHTML = '';
+  let row = null;
+  for (const s of [...PRESETS, ...custom.map((c) => ({ ...c, group: 'custom', custom: true }))]) {
+    if (!row || row.dataset.group !== s.group) {
+      row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.group = s.group;
+      row.innerHTML = `<label class="group">${s.group}</label>`;
+      box.append(row);
+    }
     const chip = document.createElement('label');
     chip.className = 'chip';
-    chip.title = `${s.w}x${s.h} (${ratio(s.w, s.h)})`;
+    chip.title = `${s.w}x${s.h} (${ratio(s.w, s.h)})${s.note ? `\n${s.note}` : ''}`;
     chip.innerHTML = `<input type="checkbox"${enabled.has(id(s)) ? ' checked' : ''}> ${s.name}`;
     chip.querySelector('input').onchange = (e) => {
       e.target.checked ? enabled.add(id(s)) : enabled.delete(id(s));
@@ -150,13 +194,13 @@ function renderPresets() {
       x.className = 'x'; x.textContent = ' x'; x.title = 'remove';
       x.onclick = (e) => {
         e.preventDefault();
-        custom.splice(custom.findIndex((c) => id(c) === id(s) && c.name === s.name), 1);
+        custom.splice(custom.findIndex((c) => id(c) === id(s)), 1);
         enabled.delete(id(s));
         save(); renderPresets(); renderGrid();
       };
       chip.append(x);
     }
-    box.append(chip);
+    row.append(chip);
   }
 }
 
@@ -173,13 +217,13 @@ function renderGrid() {
   const grid = $('grid');
   grid.innerHTML = '';
   const url = pageUrl();
-  const list = [...PRESETS, ...custom].filter((s, i, all) => enabled.has(id(s)) && all.findIndex((o) => id(o) === id(s)) === i);
+  const list = [...PRESETS, ...custom].filter((s) => enabled.has(id(s)));
   for (const s of list) {
     // "fit": every screen gets about the same on-screen area, capped at real size
     const fit = Math.min(1, 520 / s.w, 420 / s.h, Math.sqrt((380 * 300) / (s.w * s.h)) * 1.4);
     const k = $('zoom').value === 'fit' ? fit : Number($('zoom').value);
     const fig = document.createElement('figure');
-    fig.innerHTML = `<figcaption><b>${s.name}</b> ${s.w}x${s.h} . ${ratio(s.w, s.h)} . ${Math.round(k * 100)}%</figcaption>`;
+    fig.innerHTML = `<figcaption><b>${s.name}</b> ${s.w}x${s.h} . ${ratio(s.w, s.h)} . ${Math.round(k * 100)}%${s.note ? `<br><span class="note">${s.note}</span>` : ''}</figcaption>`;
     const vp = document.createElement('div');
     vp.className = 'viewport';
     vp.style.width = `${Math.round(s.w * k)}px`;
@@ -187,6 +231,7 @@ function renderGrid() {
     const frame = document.createElement('iframe');
     frame.width = s.w; frame.height = s.h;
     frame.style.transform = `scale(${k})`;
+    if (s.look === 'eink') frame.style.filter = 'url(#eink8)';
     frame.loading = 'lazy';
     frame.src = url;
     vp.append(frame);
