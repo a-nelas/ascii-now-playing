@@ -178,18 +178,26 @@ const PRESETS = [
   { group: 'pi touch', name: 'pi touch 2 10.1" landscape', w: 1920, h: 1200, note: 'raspberry pi touch display 2, 10.1", rotated' },
   { group: 'pi touch', name: 'hyperpixel 4.0', w: 800, h: 480, note: 'pimoroni hyperpixel 4.0, dpi, touch' },
   { group: 'pi touch', name: 'hyperpixel 4.0 square', w: 720, h: 720, note: 'pimoroni hyperpixel 4.0 square, dpi, touch' },
-  { group: 'pi touch', name: 'hyperpixel 2.1 round', w: 480, h: 480, round: true, note: 'pimoroni hyperpixel 2.1 round, dpi, touch' },
   { group: 'pi touch', name: 'ws 3.5" dsi', w: 480, h: 800, note: 'waveshare 3.5" dsi lcd (h), touch' },
   { group: 'pi touch', name: 'ws 4.3" dsi', w: 480, h: 800, note: 'waveshare 4/4.3" dsi, touch' },
   { group: 'pi touch', name: 'ws 6.25" dsi', w: 720, h: 1560, note: 'waveshare 6.25" dsi lcd (b), touch' },
   { group: 'pi touch', name: 'ws 7" dsi', w: 1024, h: 600, note: 'waveshare 7" dsi touch (c), pi 5 ready' },
-  { group: 'pi touch', name: 'ws 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 7" hdmi round, touch' },
   { group: 'pi touch', name: 'ws 8.8" bar', w: 480, h: 1920, note: 'waveshare 8.8" dsi bar, touch, pi 5 ready' },
   { group: 'pi touch', name: 'ws 8.8" bar landscape', w: 1920, h: 480, note: 'waveshare 8.8" dsi bar, touch, rotated' },
   { group: 'pi touch', name: 'ws 8.9"', w: 1600, h: 600, note: 'waveshare 8.9" 600x1600, touch, rotated' },
   { group: 'pi touch', name: 'ws 10.1" qled', w: 1280, h: 720, note: 'waveshare 10.1" qled (b), touch' },
   { group: 'pi touch', name: 'ws 11" hdmi', w: 1920, h: 1200, note: 'waveshare 11" hdmi, touch' },
   { group: 'pi touch', name: 'ws 15.6" dsi', w: 1920, h: 1080, note: 'waveshare 15.6" dsi lcd (b), touch' },
+
+  // round screens: the app gets ?round (everything kept inside the circle) and the preview is masked
+  { group: 'round', name: 'hyperpixel 2.1 round', w: 480, h: 480, round: true, note: 'pimoroni hyperpixel 2.1 round, dpi, touch, pi' },
+  { group: 'round', name: 'ws 3.4" round', w: 800, h: 800, round: true, note: 'waveshare 3.4" round, dsi (c) or hdmi, touch, pi 5 / 4' },
+  { group: 'round', name: 'ws 4" round', w: 720, h: 720, round: true, note: 'waveshare 4" round dsi (c), touch, pi 5 / 4' },
+  { group: 'round', name: 'ws 5" round', w: 1080, h: 1080, round: true, note: 'waveshare 5" round hdmi, touch, pi' },
+  { group: 'round', name: 'ws 7" round', w: 1080, h: 1080, round: true, note: 'waveshare 7" hdmi round, touch, pi' },
+  { group: 'round', name: '1.28" round', w: 240, h: 240, round: true, note: `gc9a01 lcd: waveshare esp32-s3-lcd-1.28, m5stack dial, seeed round display for xiao. ${ESP32}` },
+  { group: 'round', name: '1.43" / 1.75" amoled round', w: 466, h: 466, round: true, note: `waveshare esp32-s3-touch-amoled-1.43 / 1.75, lilygo t-display-s3 amoled 1.43. ${ESP32}` },
+  { group: 'round', name: 't-rgb 2.1" round', w: 480, h: 480, round: true, note: `lilygo t-rgb 2.1", touch. ${ESP32}` },
 ];
 
 // e-paper looks: drop color, then snap to N flat gray levels (gray2 is pure black/white)
