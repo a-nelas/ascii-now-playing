@@ -41,6 +41,12 @@ a.seek.dim { color: #555; }
 a.seek:hover,
 a.seek:focus-visible { background: none; color: #8cffb4; }
 
+/* lyric lines seek to their timestamp */
+a.lyr { color: #555; cursor: pointer; }
+a.lyr.cur { color: #f2f2f2; }
+a.lyr:hover,
+a.lyr:focus-visible { background: none; color: #1ed760; }
+
 .sr-only {
   position: absolute;
   width: 1px;

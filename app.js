@@ -156,6 +156,11 @@ function seekTo(ms) {
 const actions = {
   toggle: togglePlay,
   next: skipNext,
+  // a clicked lyric line carries its own timestamp
+  seekto: (e, el) => {
+    const ms = Number(el?.dataset.ms);
+    if (Number.isFinite(ms)) seekTo(ms);
+  },
   // the click position along the bar picks the time
   seek: (e, el) => {
     if (e?.clientX == null || !state.playback?.track) return;

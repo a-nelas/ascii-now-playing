@@ -285,18 +285,20 @@ function albumMeta(track) {
 }
 
 // Always returns exactly n rows so the layout doesn't jump between tracks or states.
-function lyricLines(lyr, progress, w, n) {
+function lyricLines(lyr, progress, w, n, canSeek) {
   const rows = [];
   if (lyr.status === 'synced') {
     const { lines } = lyr;
     const i = currentIndex(lines, progress);
+    // clicking a line seeks to it when controls are available
+    const textStyle = (k) => (canSeek ? lyricLink(lines[k].time, k === i) : k === i ? HI : DIM);
     // context above the current line: whole lines (wrapped) that fit in a small row budget
     let budget = n >= 7 ? 3 : n >= 4 ? 2 : n >= 3 ? 1 : 0;
     const above = [];
     for (let k = i - 1; k >= 0 && budget > 0; k--) {
       const wrapped = wrap(lines[k].text, w - 2, 2);
       if (wrapped.length > budget) break;
-      above.unshift(...wrapped.map((text) => [['  ', null], [text, DIM]]));
+      above.unshift(...wrapped.map((text) => [['  ', null], [text, textStyle(k)]]));
       budget -= wrapped.length;
     }
     rows.push(...above);
@@ -305,7 +307,7 @@ function lyricLines(lyr, progress, w, n) {
       const current = k === i;
       wrap(lines[k].text, w - 2, current ? 3 : 2).forEach((text, j) => {
         if (rows.length >= n) return;
-        rows.push(current ? [[j ? '  ' : '> ', ACC], [text, HI]] : [['  ', null], [text, DIM]]);
+        rows.push([current ? [j ? '  ' : '> ', ACC] : ['  ', null], [text, textStyle(k)]]);
       });
     }
   } else {
@@ -381,23 +383,30 @@ function screenError(scr, box, t, error) {
 export const progressNow = (pb) =>
   pb.isPlaying ? Math.min(pb.track.duration, pb.progress + (Date.now() - pb.fetchedAt)) : pb.progress;
 
-// [ || ]   [ >| ] centered in w; disallowed buttons are dim and not clickable.
-function controlsLine(pb, w, canControl) {
-  let segs;
+// "1:58      [ pause ]  [ next ]      3:21": buttons centered between the times.
+// Disallowed buttons are dim and not clickable.
+function timeLine(pb, w, cur, tot, canControl) {
+  let buttons;
   if (!canControl) {
-    segs = [['[ enable controls ]', action('login')]];
+    buttons = [['[ enable controls ]', action('login')]];
   } else {
     const d = pb.disallows ?? {};
     const toggleOff = pb.isPlaying ? d.pausing : d.resuming;
-    segs = [
-      [pb.isPlaying ? '[ || ]' : '[ |> ]', toggleOff ? DIM : action('toggle')],
-      ['   ', null],
-      ['[ >| ]', d.skipping_next ? DIM : action('next')],
+    buttons = [
+      [pb.isPlaying ? '[ pause ]' : '[ play ]', toggleOff ? DIM : action('toggle')],
+      ['  ', null],
+      ['[ next ]', d.skipping_next ? DIM : action('next')],
     ];
   }
-  const pad = Math.max(0, Math.floor((w - segWidth(segs)) / 2));
-  return [[' '.repeat(pad), null], ...segs];
+  const bw = segWidth(buttons);
+  const left = Math.max(1, Math.floor((w - bw) / 2) - cur.length);
+  const right = Math.max(1, w - cur.length - left - bw - tot.length);
+  return [[cur, HI], [' '.repeat(left), null], ...buttons, [' '.repeat(right), null], [tot, DIM]];
 }
+
+// A synced lyric line that seeks to its timestamp when clicked.
+const lyricLink = (ms, current) =>
+  style(`l:${ms}:${current}`, `<a href="#" data-action="seekto" data-ms="${ms}" class="lyr${current ? ' cur' : ''}">`, '</a>');
 
 function trackLines(pb, w, t, lyricRows, canControl) {
   const { track } = pb;
@@ -427,10 +436,10 @@ function trackLines(pb, w, t, lyricRows, canControl) {
     [['[', DIM], [bar, canControl && !pb.disallows?.seeking
       ? action('seek', pb.isPlaying ? 'seek acc' : 'seek dim')
       : (pb.isPlaying ? ACC : DIM)], [']', DIM]],
-    [[cur, HI], [' '.repeat(Math.max(1, w - cur.length - tot.length)), null], [tot, DIM]],
-    controlsLine(pb, w, canControl),
+    timeLine(pb, w, cur, tot, canControl),
   );
-  if (lyricRows) lines.push([], ...lyricLines(getLyrics(track), progress, w, lyricRows));
+  const canSeek = canControl && !pb.disallows?.seeking;
+  if (lyricRows) lines.push([], ...lyricLines(getLyrics(track), progress, w, lyricRows, canSeek));
   if (pb.device?.name) {
     const extra = [pb.device.volume != null ? `vol ${pb.device.volume}%` : '', pb.shuffle ? 'shuffle' : '', pb.repeat !== 'off' ? `repeat ${pb.repeat}` : '']
       .filter(Boolean).join(' . ');
