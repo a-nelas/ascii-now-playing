@@ -74,6 +74,12 @@ logs in again to grant it. Buttons Spotify currently disallows (ads, some radio)
 - `c` toggles color / monochrome art
 - `r` refreshes now
 
+## Round screens
+
+Add `?round` to the URL (or set `localStorage['anp.round'] = 'on'`) on a round display, such as
+the HyperPixel 2.1 Round or a round HDMI panel. Everything is laid out inside the largest square
+that fits in the circle, so no corner gets cut off. It combines with `?paper`.
+
 ## E-paper mode
 
 Add `?paper` to the URL (or set `localStorage['anp.paper'] = 'on'`) for black ink on a white

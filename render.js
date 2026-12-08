@@ -485,22 +485,39 @@ function screenPlaying(scr, box, t, pb, color, canControl) {
 
 /* ---------- entry ---------- */
 
+// Round screens (?round): everything goes in the largest square that fits inside the circle,
+// measured in pixels because character cells are taller than they are wide.
+function roundBox(W, H) {
+  const d = Math.min(W * metrics.cw, H * metrics.lh);   // circle diameter in px
+  const side = (d / Math.SQRT2) * 0.96;                  // inscribed square, a little margin
+  const w = Math.min(W, Math.floor(side / metrics.cw));
+  const h = Math.min(H, Math.floor(side / metrics.lh));
+  return { x: Math.floor((W - w) / 2), y: Math.floor((H - h) / 2), w, h };
+}
+
 export function render(state, t) {
   paper = !!state.paper;
   if (!metrics) measure();
   const W = Math.max(40, Math.floor((window.innerWidth - 1) / metrics.cw));
   const H = Math.max(20, Math.floor((window.innerHeight - 1) / metrics.lh));
   const scr = new Screen(W, H);
-  const box = { x: 3, y: 2, w: W - 6, h: H - 4 };
+  // round screens: no rectangular border (its corners would be cut off), content inside the circle
+  const box = state.round ? roundBox(W, H) : { x: 3, y: 2, w: W - 6, h: H - 4 };
 
-  const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
-  const footLeft = [];
-  const footRight = [];
-  if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
-  if (state.demo) footLeft.push(['demo mode', ACC]);
-  if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
-  if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
-  frame(scr, footLeft, footRight);
+  if (state.round) {
+    if (state.error && (state.mode === 'playing' || state.mode === 'idle')) {
+      scr.text(box.x, Math.min(H - 1, box.y + box.h), clip(state.error, box.w), ERR);
+    }
+  } else {
+    const loggedIn = ['playing', 'idle', 'error'].includes(state.mode);
+    const footLeft = [];
+    const footRight = [];
+    if (state.mode === 'playing') footLeft.push([state.color ? 'c: color' : 'c: mono', action('color', 'link')]);
+    if (state.demo) footLeft.push(['demo mode', ACC]);
+    if (state.error && state.mode !== 'error' && state.mode !== 'login') footLeft.push([clip(state.error, Math.max(8, W - 40)), ERR]);
+    if (loggedIn && !state.demo) footRight.push(['logout', action('logout', 'link')]);
+    frame(scr, footLeft, footRight);
+  }
 
   switch (state.mode) {
     case 'setup': screenSetup(scr, box); break;
