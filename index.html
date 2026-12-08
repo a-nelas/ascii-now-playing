@@ -1,19 +1,229 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>ascii://now-playing</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ascii://sizes</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --fg: #b4b4b4; --hi: #f2f2f2; --dim: #555; --acc: #1ed760; --bg: #0a0a0a; --line: #262626; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 13px/1.4 ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 14px; }
+  h1 { margin: 0 0 8px; font-size: 13px; color: var(--acc); font-weight: normal; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+  label { color: var(--dim); }
+  input, select, button {
+    font: inherit; color: var(--hi); background: #141414; border: 1px solid var(--line); padding: 2px 6px;
+  }
+  input[type=number] { width: 6ch; }
+  input[type=text] { width: 28ch; }
+  button { color: var(--acc); cursor: pointer; }
+  button:hover { background: var(--acc); color: var(--bg); }
+  .chip { display: inline-flex; gap: 4px; align-items: center; color: var(--fg); cursor: pointer; }
+  .chip input { accent-color: var(--acc); }
+  .chip .x { color: var(--dim); cursor: pointer; }
+  .chip .x:hover { color: #ff6b6b; }
+  main { display: flex; flex-wrap: wrap; gap: 18px; padding: 14px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { color: var(--dim); margin-bottom: 4px; white-space: nowrap; }
+  figcaption b { color: var(--hi); font-weight: normal; }
+  .viewport { position: relative; overflow: hidden; outline: 1px solid var(--line); }
+  .viewport iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: var(--bg); }
+  .note { color: var(--dim); }
+</style>
 </head>
 <body>
-  <pre id="screen" class="term"></pre>
-  <div id="sr" class="sr-only" aria-live="polite"></div>
-  <noscript><pre class="term">  +-----------------------------------+
-  | this page needs javascript, sorry |
-  +-----------------------------------+</pre></noscript>
+<header>
+  <h1>ascii://sizes <span class="note">: the page at many screen sizes, side by side</span></h1>
+  <div class="row" id="presets"></div>
+  <div class="row">
+    <label>custom</label>
+    <input type="text" id="cname" placeholder="name (optional)" style="width:16ch">
+    <input type="number" id="cw" placeholder="w" min="200" max="7680"> x
+    <input type="number" id="ch" placeholder="h" min="150" max="4320">
+    <label>or ratio</label>
+    <input type="text" id="cratio" placeholder="21:9" style="width:7ch">
+    <button id="add">[ add ]</button>
+    <span class="note">ratio + width (or height) fills in the other side</span>
+  </div>
+  <div class="row">
+    <label>screen</label>
+    <select id="mode">
+      <option value="">playing (demo)</option>
+      <option value="lrclib">real song + lyrics</option>
+      <option value="idle">idle</option>
+      <option value="login">login</option>
+      <option value="setup">setup</option>
+      <option value="error">error</option>
+      <option value="noart">no art</option>
+      <option value="locked">controls locked</option>
+      <option value="nocontrols">no control permission</option>
+    </select>
+    <label>art</label>
+    <select id="art">
+      <option value="">demo cover</option>
+      <option value="sizes-wide.svg">16:9 test image</option>
+      <option value="custom">custom url...</option>
+    </select>
+    <input type="text" id="arturl" placeholder="https://... image url" hidden>
+    <label>version</label>
+    <select id="src">
+      <option value="./app.html">this branch</option>
+      <option value="../">main (live only)</option>
+      <option value="../classic/">classic (live only)</option>
+    </select>
+    <label>zoom</label>
+    <select id="zoom">
+      <option value="fit">fit</option>
+      <option value="0.25">25%</option>
+      <option value="0.5">50%</option>
+      <option value="0.75">75%</option>
+      <option value="1">100%</option>
+    </select>
+    <button id="reload">[ reload all ]</button>
+  </div>
+</header>
+<main id="grid"></main>
+
+<script>
+// Built-in screens: phones, tablets, laptops, desktops, odd ratios and small Pi displays.
+const PRESETS = [
+  { name: 'phone', w: 375, h: 812, on: true },
+  { name: 'phone landscape', w: 812, h: 375 },
+  { name: 'small phone', w: 320, h: 568 },
+  { name: 'tablet', w: 768, h: 1024 },
+  { name: 'tablet landscape', w: 1024, h: 768, on: true },
+  { name: 'pi 7"', w: 800, h: 480, on: true },
+  { name: 'pi 7" hd', w: 1024, h: 600 },
+  { name: 'laptop 1366', w: 1366, h: 768 },
+  { name: 'laptop 1440', w: 1440, h: 900 },
+  { name: '1080p', w: 1920, h: 1080, on: true },
+  { name: '1440p', w: 2560, h: 1440 },
+  { name: 'ultrawide 21:9', w: 2560, h: 1080, on: true },
+  { name: 'super ultrawide 32:9', w: 3840, h: 1080 },
+  { name: '4:3 monitor', w: 1600, h: 1200 },
+  { name: 'square', w: 800, h: 800 },
+  { name: 'portrait monitor', w: 1080, h: 1920 },
+  { name: 'bar display', w: 1920, h: 480 },
+];
+
+const KEY = 'anp.sizes';
+const saved = JSON.parse(localStorage.getItem(KEY) || 'null') ?? {};
+const custom = saved.custom ?? [];
+const enabled = new Set(saved.enabled ?? [...PRESETS.filter((p) => p.on), ...custom].map(id));
+const $ = (s) => document.getElementById(s);
+for (const k of ['mode', 'art', 'arturl', 'src', 'zoom']) if (saved[k] != null) $(k).value = saved[k];
+// a saved value that no longer exists (e.g. the old "./") would frame this page inside itself
+if (!$('src').value) $('src').selectedIndex = 0;
+
+function id(s) { return `${s.w}x${s.h}`; }
+function ratio(w, h) {
+  const g = (a, b) => (b ? g(b, a % b) : a);
+  const d = g(w, h);
+  return w / d <= 32 && h / d <= 32 ? `${w / d}:${h / d}` : `${(w / h).toFixed(2)}:1`;
+}
+function save() {
+  localStorage.setItem(KEY, JSON.stringify({
+    custom, enabled: [...enabled],
+    mode: $('mode').value, art: $('art').value, arturl: $('arturl').value, src: $('src').value, zoom: $('zoom').value,
+  }));
+}
+
+function renderPresets() {
+  const box = $('presets');
+  box.innerHTML = '<label>screens</label>';
+  for (const s of [...PRESETS, ...custom.map((c) => ({ ...c, custom: true }))]) {
+    const chip = document.createElement('label');
+    chip.className = 'chip';
+    chip.title = `${s.w}x${s.h} (${ratio(s.w, s.h)})`;
+    chip.innerHTML = `<input type="checkbox"${enabled.has(id(s)) ? ' checked' : ''}> ${s.name}`;
+    chip.querySelector('input').onchange = (e) => {
+      e.target.checked ? enabled.add(id(s)) : enabled.delete(id(s));
+      save(); renderGrid();
+    };
+    if (s.custom) {
+      const x = document.createElement('span');
+      x.className = 'x'; x.textContent = ' x'; x.title = 'remove';
+      x.onclick = (e) => {
+        e.preventDefault();
+        custom.splice(custom.findIndex((c) => id(c) === id(s) && c.name === s.name), 1);
+        enabled.delete(id(s));
+        save(); renderPresets(); renderGrid();
+      };
+      chip.append(x);
+    }
+    box.append(chip);
+  }
+}
+
+function pageUrl() {
+  const p = new URLSearchParams();
+  p.set('demo', $('mode').value);
+  const art = $('art').value === 'custom' ? $('arturl').value.trim() : $('art').value;
+  // the test image lives next to this page, so point other versions back at it
+  if (art) p.set('art', art === 'sizes-wide.svg' ? new URL(art, location.href).href : art);
+  return `${$('src').value}?${p.toString().replace('demo=&', 'demo&').replace(/demo=$/, 'demo')}`;
+}
+
+function renderGrid() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const url = pageUrl();
+  const list = [...PRESETS, ...custom].filter((s, i, all) => enabled.has(id(s)) && all.findIndex((o) => id(o) === id(s)) === i);
+  for (const s of list) {
+    // "fit": every screen gets about the same on-screen area, capped at real size
+    const fit = Math.min(1, 520 / s.w, 420 / s.h, Math.sqrt((380 * 300) / (s.w * s.h)) * 1.4);
+    const k = $('zoom').value === 'fit' ? fit : Number($('zoom').value);
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<figcaption><b>${s.name}</b> ${s.w}x${s.h} . ${ratio(s.w, s.h)} . ${Math.round(k * 100)}%</figcaption>`;
+    const vp = document.createElement('div');
+    vp.className = 'viewport';
+    vp.style.width = `${Math.round(s.w * k)}px`;
+    vp.style.height = `${Math.round(s.h * k)}px`;
+    const frame = document.createElement('iframe');
+    frame.width = s.w; frame.height = s.h;
+    frame.style.transform = `scale(${k})`;
+    frame.loading = 'lazy';
+    frame.src = url;
+    vp.append(frame);
+    fig.append(vp);
+    grid.append(fig);
+  }
+  if (!list.length) grid.innerHTML = '<p class="note">pick a screen above</p>';
+}
+
+// ratio + one side fills in the other
+function fillFromRatio() {
+  const m = $('cratio').value.match(/^\s*(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)\s*$/);
+  if (!m) return;
+  const r = Number(m[1]) / Number(m[2]);
+  if ($('cw').value && !$('ch').value) $('ch').value = Math.round($('cw').value / r);
+  else if ($('ch').value && !$('cw').value) $('cw').value = Math.round($('ch').value * r);
+}
+$('add').onclick = () => {
+  fillFromRatio();
+  const w = Math.round(Number($('cw').value)), h = Math.round(Number($('ch').value));
+  if (!(w >= 200 && h >= 150 && w <= 7680 && h <= 4320)) { $('cw').focus(); return; }
+  const s = { name: $('cname').value.trim() || `${w}x${h}`, w, h };
+  if (!custom.some((c) => id(c) === id(s))) custom.push(s);
+  enabled.add(id(s));
+  $('cname').value = $('cw').value = $('ch').value = $('cratio').value = '';
+  save(); renderPresets(); renderGrid();
+};
+for (const k of ['cw', 'ch', 'cratio']) $(k).addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add').click(); });
+
+$('art').onchange = () => { $('arturl').hidden = $('art').value !== 'custom'; save(); renderGrid(); };
+$('arturl').onchange = () => { save(); renderGrid(); };
+for (const k of ['mode', 'src', 'zoom']) $(k).onchange = () => { save(); renderGrid(); };
+$('reload').onclick = renderGrid;
+$('arturl').hidden = $('art').value !== 'custom';
+
+renderPresets();
+renderGrid();
+</script>
 </body>
 </html>
