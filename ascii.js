@@ -25,6 +25,13 @@ function loadImage(url) {
   return entry;
 }
 
+// width / height of the image once it has loaded; 1 until then
+export function imageAspect(url) {
+  if (!url) return 1;
+  const { status, img } = loadImage(url);
+  return status === 'ok' && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+}
+
 export function asciiArt(url, cols, rows) {
   const key = `${url}|${cols}x${rows}`;
   const cached = art.get(key);
