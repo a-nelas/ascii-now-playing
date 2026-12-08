@@ -68,8 +68,23 @@ function setMode(mode) {
 
 /* ---------- drawing loop ---------- */
 
-let lastHtml = '';
+let rowEls = [];
+let lastRows = [];
 let drawTimer = null;
+
+// Only touch rows whose HTML changed: links on static rows stay clickable and focusable
+// while other rows animate.
+function paint(rows) {
+  if (rows.length !== rowEls.length) {
+    screen.textContent = '';
+    rowEls = rows.map(() => screen.appendChild(document.createElement('div')));
+    lastRows = [];
+  }
+  rows.forEach((html, i) => {
+    if (lastRows[i] !== html) rowEls[i].innerHTML = html;
+  });
+  lastRows = rows;
+}
 
 function draw() {
   clearTimeout(drawTimer);
@@ -78,11 +93,7 @@ function draw() {
   if (state.mode === 'playing' && pb.isPlaying && progressNow(pb) >= pb.track.duration && Date.now() - lastPoll > 1500) {
     poll();
   }
-  const html = render(state, performance.now() / 1000);
-  if (html !== lastHtml) {
-    screen.innerHTML = html;
-    lastHtml = html;
-  }
+  paint(render(state, performance.now() / 1000));
   const fps = state.mode === 'playing' ? (pb.isPlaying ? 6 : 1) : state.mode === 'setup' ? 1 : 10;
   drawTimer = setTimeout(draw, document.hidden ? 1000 : 1000 / fps);
 }

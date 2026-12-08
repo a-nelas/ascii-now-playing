@@ -105,9 +105,11 @@ class Screen {
     for (const [t, s] of segments) x = this.text(x, y, t, s);
     return x;
   }
-  toHTML() {
-    let out = '';
+  // One HTML string per row, so the page can repaint only the rows that changed.
+  toRows() {
+    const rows = [];
     for (let y = 0; y < this.h; y++) {
+      let out = '';
       let cur = null;
       for (let x = 0; x < this.w; x++) {
         const i = y * this.w + x;
@@ -121,9 +123,9 @@ class Screen {
         out += c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c;
       }
       if (cur) out += cur.close;
-      if (y < this.h - 1) out += '\n';
+      rows.push(out);
     }
-    return out;
+    return rows;
   }
 }
 
@@ -403,5 +405,5 @@ export function render(state, t) {
     case 'playing': screenPlaying(scr, box, t, state.playback, state.color); break;
     default: screenWithRecord(scr, box, t, true, [[['loading...', DIM]]]);
   }
-  return scr.toHTML();
+  return scr.toRows();
 }
