@@ -89,20 +89,11 @@
   </div>
 </header>
 <main id="grid"></main>
-<!-- e-paper look: grayscale, then 8 flat gray levels -->
-<svg width="0" height="0" style="position:absolute">
-  <filter id="eink8" color-interpolation-filters="sRGB">
-    <feColorMatrix type="saturate" values="0"/>
-    <feComponentTransfer>
-      <feFuncR type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
-      <feFuncG type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
-      <feFuncB type="discrete" tableValues="0 .143 .286 .429 .571 .714 .857 1"/>
-    </feComponentTransfer>
-  </filter>
-</svg>
+<!-- e-paper looks (gray2 / gray4 / gray8 / gray16), built in the script below -->
+<svg width="0" height="0" style="position:absolute" id="looks"></svg>
 
 <script>
-// Built-in screens, grouped. `look` changes how a preview is drawn ('eink' = 8 gray levels),
+// Built-in screens, grouped. `look` changes how a preview is drawn ('grayN' = N flat gray levels),
 // `note` is shown under its caption.
 const ESP32 = 'esp32 cannot run a browser: preview of the resolution only';
 const PRESETS = [
@@ -136,14 +127,46 @@ const PRESETS = [
   { group: 'esp32', name: 's3 4.3"', w: 800, h: 480, note: `esp32-s3 4.3" rgb panel. ${ESP32}` },
 
   { group: 'inkplate', name: 'inkplate 2', w: 212, h: 104, note: '2.13" black/white/red e-paper' },
-  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, look: 'eink', note: '3.8" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, look: 'eink', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, look: 'eink', note: '5.2" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, look: 'eink', note: '6" e-paper, 8 grays' },
-  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, look: 'eink', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 4tempera', w: 600, h: 600, look: 'gray8', note: '3.8" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5', w: 960, h: 540, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 5 v2', w: 1280, h: 720, look: 'gray8', note: '5.2" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6', w: 800, h: 600, look: 'gray8', note: '6" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 6plus / 6flick', w: 1024, h: 758, look: 'gray8', note: '6" e-paper, 8 grays' },
   { group: 'inkplate', name: 'inkplate 6color', w: 600, h: 448, note: '5.8" 7-color e-paper' },
-  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, look: 'eink', note: '9.7" e-paper, 8 grays' },
+  { group: 'inkplate', name: 'inkplate 10', w: 1200, h: 825, look: 'gray8', note: '9.7" e-paper, 8 grays' },
+
+  // small spi panels (e-paper hat / driver hat)
+  { group: 'waveshare', name: 'ws 1.54"', w: 200, h: 200, look: 'gray2', note: '1.54" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.13" v4', w: 250, h: 122, look: 'gray2', note: '2.13" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.66"', w: 296, h: 152, look: 'gray2', note: '2.66" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 2.7"', w: 264, h: 176, look: 'gray4', note: '2.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 2.9"', w: 296, h: 128, look: 'gray4', note: '2.9" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.7"', w: 480, h: 280, look: 'gray4', note: '3.7" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 3.97"', w: 800, h: 480, look: 'gray4', note: '3.97" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 4.2"', w: 400, h: 300, look: 'gray4', note: '4.2" e-paper, 4 grays' },
+  { group: 'waveshare', name: 'ws 5.83"', w: 648, h: 480, look: 'gray2', note: '5.83" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" v2', w: 800, h: 480, look: 'gray2', note: '7.5" e-paper, black/white' },
+  { group: 'waveshare', name: 'ws 7.5" hd', w: 880, h: 528, look: 'gray2', note: '7.5" e-paper, black/white' },
+  // color panels: shown in full color; the real panel has 4-7 fixed inks
+  { group: 'waveshare', name: 'ws 5.65" 7-color', w: 600, h: 448, note: '5.65" acep, 7 fixed colors' },
+  { group: 'waveshare', name: 'ws 7.3" spectra 6', w: 800, h: 480, note: '7.3" e6, 6 fixed colors' },
+  { group: 'waveshare', name: 'ws 13.3" spectra 6', w: 1600, h: 1200, note: '13.3" e6, 6 fixed colors' },
+  // it8951 parallel panels
+  { group: 'waveshare', name: 'ws 6" hd', w: 1448, h: 1072, look: 'gray16', note: '6" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 7.8"', w: 1872, h: 1404, look: 'gray16', note: '7.8" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 9.7"', w: 1200, h: 825, look: 'gray16', note: '9.7" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 10.3"', w: 1872, h: 1404, look: 'gray16', note: '10.3" it8951 e-paper, 16 grays' },
+  { group: 'waveshare', name: 'ws 13.3"', w: 1600, h: 1200, look: 'gray16', note: '13.3" it8951 e-paper, 16 grays' },
 ];
+
+// e-paper looks: drop color, then snap to N flat gray levels (gray2 is pure black/white)
+for (const n of [2, 4, 8, 16]) {
+  const steps = Array.from({ length: n }, (_, i) => +(i / (n - 1)).toFixed(3)).join(' ');
+  const fn = (c) => `<feFunc${c} type="discrete" tableValues="${steps}"/>`;
+  document.getElementById('looks').insertAdjacentHTML('beforeend',
+    `<filter id="gray${n}" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/>` +
+    `<feComponentTransfer>${fn('R')}${fn('G')}${fn('B')}</feComponentTransfer></filter>`);
+}
 
 const KEY = 'anp.sizes';
 const saved = JSON.parse(localStorage.getItem(KEY) || 'null') ?? {};
@@ -231,7 +254,7 @@ function renderGrid() {
     const frame = document.createElement('iframe');
     frame.width = s.w; frame.height = s.h;
     frame.style.transform = `scale(${k})`;
-    if (s.look === 'eink') frame.style.filter = 'url(#eink8)';
+    if (s.look) frame.style.filter = `url(#${s.look})`;
     frame.loading = 'lazy';
     frame.src = url;
     vp.append(frame);
