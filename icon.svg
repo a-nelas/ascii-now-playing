@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- a vinyl record with the page's green label -->
-  <rect width="64" height="64" rx="14" fill="#0a0a0a"/>
-  <circle cx="32" cy="32" r="26" fill="#161616" stroke="#3a3a3a" stroke-width="1.5"/>
-  <circle cx="32" cy="32" r="21" fill="none" stroke="#2c2c2c" stroke-width="1.2"/>
-  <circle cx="32" cy="32" r="16.5" fill="none" stroke="#2c2c2c" stroke-width="1.2"/>
-  <path d="M14 24 A20 20 0 0 1 24 13" fill="none" stroke="#5a5a5a" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="32" cy="32" r="10" fill="#1ed760"/>
-  <circle cx="32" cy="32" r="2.2" fill="#0a0a0a"/>
+  <!-- the page's vinyl record drawn with characters: o rim, : . grooves, green (@) label.
+       A 9-column grid, 6.56 units per column; each row is placed by its column offset. -->
+  <rect width="64" height="64" rx="12" fill="#0a0a0a"/>
+  <g font-family="ui-monospace, Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="700"
+     lengthAdjust="spacingAndGlyphs">
+    <text x="15.6" y="12" textLength="32.8" lengthAdjust="spacingAndGlyphs" fill="#9a9a9a">.ooo.</text>
+    <text x="9.06" y="24" textLength="45.9" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.:.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
+    <text x="2.5" y="36" textLength="59" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.</tspan><tspan fill="#1ed760">(@)</tspan><tspan fill="#5c5c5c">.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
+    <text x="9.06" y="48" textLength="45.9" lengthAdjust="spacingAndGlyphs"><tspan fill="#9a9a9a">o</tspan><tspan fill="#5c5c5c">:.:.:</tspan><tspan fill="#9a9a9a">o</tspan></text>
+    <text x="15.6" y="60" textLength="32.8" lengthAdjust="spacingAndGlyphs" fill="#9a9a9a">'ooo'</text>
+  </g>
 </svg>
