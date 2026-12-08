@@ -77,8 +77,18 @@ logs in again to grant it. Buttons Spotify currently disallows (ads, some radio)
 ## Round screens
 
 Add `?round` to the URL (or set `localStorage['anp.round'] = 'on'`) on a round display, such as
-the HyperPixel 2.1 Round or a round HDMI panel. Everything is laid out inside the largest square
-that fits in the circle, so no corner gets cut off. It combines with `?paper`.
+the HyperPixel 2.1 Round or a round HDMI panel. Each row is only as wide as the circle at that
+height, so nothing gets cut off and the whole display is used:
+
+- the cover sits in the middle, the widest part of the circle, as large as fits
+- status, title and artist are centered above it
+- the progress bar, buttons and a few lyric lines are centered below it
+
+On small round screens the times next to the buttons are dropped first, then lyric lines, then the
+cover. Album and device details aren't shown on round screens. It combines with `?paper`.
+
+Classic draws a dotted ring on the circle's edge instead of its rectangular border, with the
+clock and header at the top and its buttons at the bottom, inside the ring.
 
 ## E-paper mode
 
